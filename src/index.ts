@@ -5,4 +5,5 @@
  * `src/index.ts` for this package.
  */
 export { App } from "./App";
-export { AnalyticsClient } from "./api/client";
+export { ScanIndexProvider } from "./api/ScanIndexProvider";
+export { WorkspaceScanProvider } from "./api/WorkspaceScanProvider";

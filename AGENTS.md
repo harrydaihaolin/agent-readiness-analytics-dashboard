@@ -18,27 +18,29 @@ Conventions for AI coding agents working in this repository.
 
 ## Source of truth
 
-- `src/types/index.ts` — TypeScript mirror of
-  `agent-readiness-analytics/src/agent_readiness_analytics/models.py`.
-  Adding/renaming a field is a coordinated change with that file.
-- `src/api/client.ts` — the only place HTTP is done. Pages and hooks
-  go through `useAnalytics().client`; do not call `fetch` directly
-  from components.
-- `src/hooks/useAsync.ts` — every page renders through `StateBoundary`
-  + a hook built on `useAsync` so loading/error/empty states are
-  uniform.
+- `src/types/scan.ts` — TypeScript mirror of the
+  `agent-readiness` Python scan envelope
+  (`agent_readiness/live_scan/envelope.py`). Adding/renaming a field
+  is a coordinated change with that module.
+- `src/api/scanFetcher.ts` — the only place fetch is performed. Pages
+  and providers go through it; do not call `fetch` directly from
+  components.
+- `src/api/ScanIndexProvider.tsx` / `src/api/WorkspaceScanProvider.tsx`
+  — polling providers that hold all live state. New page-level state
+  lives here, not in components.
 
 ## Do-not-touch
 
-- The shape of `AnalyticsContextValue` — it is consumed by every hook;
-  changes ripple across the whole app.
-- `vite.config.ts` `server.proxy` — couples the dev server to the
-  analytics API on `:8089`. Changing the prefix is a coordinated
-  change with `client.ts`.
+- The polling intervals (`pollMs` defaults). They are tuned to keep
+  the dashboard responsive without thrashing the disk.
+- The `INLINED` sentinel + `window.__SCAN_ENVELOPE__` mechanism in
+  `scanFetcher.ts` — required for `file://` static reports to work.
+- The `HashRouter` choice in `main.tsx` — `agent-readiness`'s static
+  report rendering and GitHub Pages deploy both rely on it.
 
 ## Scope
 
-This repo is the **visual layer**. All ranking, aggregation, and
-trend math lives in `agent-readiness-analytics`. If you find yourself
-computing scores or pillar averages on the client, push that logic
-back to the analytics engine.
+This repo is the **visual layer** over `agent-readiness`'s on-disk
+scan output. All scanning, aggregation, and persistence happen in the
+scanner (Python). If you find yourself fetching from a network API or
+computing scores on the client, you are likely in the wrong repo.
