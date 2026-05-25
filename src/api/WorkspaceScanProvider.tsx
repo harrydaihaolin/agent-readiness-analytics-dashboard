@@ -60,4 +60,3 @@ export function WorkspaceScanProvider({
     </WorkspaceScanContext.Provider>
   );
 }
-
