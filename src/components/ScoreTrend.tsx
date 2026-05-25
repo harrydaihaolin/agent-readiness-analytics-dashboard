@@ -8,24 +8,40 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { OptimizationEvent, TrendPoint } from "@/types";
 import { color } from "@/design/tokens";
+
+export interface TrendPoint {
+  scanned_at: string;
+  overall_score: number;
+}
+
+export interface TrendEvent {
+  timestamp: string;
+  label: string;
+}
 
 interface Props {
   points: TrendPoint[];
-  events?: OptimizationEvent[];
+  events?: TrendEvent[];
 }
 
 export function ScoreTrend({ points, events = [] }: Props) {
   const data = points.map((p) => ({
-    ts: new Date(p.timestamp).getTime(),
+    ts: new Date(p.scanned_at).getTime(),
     score: p.overall_score,
   }));
   return (
-    <div role="figure" aria-label="score trend" style={{ width: "100%", height: 280 }}>
+    <div
+      role="figure"
+      aria-label="score trend"
+      style={{ width: "100%", height: 280 }}
+    >
       <ResponsiveContainer>
         <LineChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.12)" />
+          <CartesianGrid
+            strokeDasharray="3 3"
+            stroke="rgba(255,255,255,0.12)"
+          />
           <XAxis
             dataKey="ts"
             type="number"

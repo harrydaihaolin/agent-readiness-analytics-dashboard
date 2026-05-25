@@ -1,13 +1,13 @@
 import { Link, NavLink, Route, Routes } from "react-router-dom";
-import { useSession } from "@/api/session";
+import { ActiveScansStrip } from "@/components/ActiveScansStrip";
 import { BrandMark } from "@/components/BrandMark";
-import { ControlPanelPage } from "@/pages/ControlPanel";
-import { LoginPage } from "@/pages/Login";
-import { RecommendationsPage } from "@/pages/Recommendations";
-import { RepoListPage } from "@/pages/RepoList";
-import { RepoPage } from "@/pages/Repo";
-import { RequireAuth } from "@/components/RequireAuth";
 import { SiteFooter } from "@/components/SiteFooter";
+import { HistoryPage } from "@/pages/HistoryPage";
+import { RepoPage } from "@/pages/Repo";
+import { SettingsPage } from "@/pages/SettingsPage";
+import { WorkspacePage } from "@/pages/WorkspacePage";
+import { WorkspacesPage } from "@/pages/WorkspacesPage";
+import { useActiveScans } from "@/api/scanIndexContext";
 import { color } from "@/design/tokens";
 
 const navStyle = ({ isActive }: { isActive: boolean }) => ({
@@ -21,9 +21,15 @@ const navStyle = ({ isActive }: { isActive: boolean }) => ({
 });
 
 export function App() {
-  const { session, signOut, staticMode } = useSession();
+  const active = useActiveScans();
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <div
+      style={{
+        minHeight: "100vh",
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
       <header
         style={{
           position: "sticky",
@@ -51,58 +57,26 @@ export function App() {
             <Link to="/" style={{ textDecoration: "none" }}>
               <BrandMark />
             </Link>
-            {session && (
-              <nav style={{ display: "flex", gap: 24 }}>
-                <NavLink to="/" end style={navStyle}>
-                  Control panel
-                </NavLink>
-                <NavLink to="/repos" style={navStyle}>
-                  Repos
-                </NavLink>
-                <NavLink to="/recommendations" style={navStyle}>
-                  Recommendations
-                </NavLink>
-              </nav>
-            )}
+            <nav style={{ display: "flex", gap: 24 }}>
+              <NavLink to="/" end style={navStyle}>
+                Workspaces
+              </NavLink>
+              <NavLink to="/history" style={navStyle}>
+                History
+              </NavLink>
+              <NavLink to="/settings" style={navStyle}>
+                Settings
+              </NavLink>
+            </nav>
           </div>
           <div style={{ fontSize: 13, color: color.textMuted }}>
-            {session ? (
-              <>
-                <span style={{ marginRight: 12 }}>
-                  {staticMode ? "demo · " : "signed in as "}
-                  <code>{session.tenantId}</code>
-                </span>
-                {!staticMode && (
-                  <button
-                    onClick={signOut}
-                    style={{
-                      background: "transparent",
-                      border: 0,
-                      color: color.accentPrimary,
-                      cursor: "pointer",
-                      fontSize: 13,
-                      padding: 0,
-                    }}
-                  >
-                    sign out
-                  </button>
-                )}
-              </>
-            ) : (
-              <NavLink
-                to="/login"
-                style={{
-                  color: color.accentPrimary,
-                  textDecoration: "none",
-                  fontSize: 14,
-                }}
-              >
-                Sign in
-              </NavLink>
-            )}
+            {active.length > 0
+              ? `${active.length} active scan${active.length === 1 ? "" : "s"}`
+              : "Local dashboard"}
           </div>
         </div>
       </header>
+      <ActiveScansStrip scans={active} />
       <main
         style={{
           maxWidth: 1152,
@@ -113,42 +87,24 @@ export function App() {
         }}
       >
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
+          <Route path="/" element={<WorkspacesPage />} />
+          <Route path="/workspaces/:scanId" element={<WorkspacePage />} />
           <Route
-            path="/"
-            element={
-              <RequireAuth>
-                <ControlPanelPage />
-              </RequireAuth>
-            }
+            path="/workspaces/:scanId/repos/:repoId"
+            element={<RepoPage />}
           />
-          <Route
-            path="/repos"
-            element={
-              <RequireAuth>
-                <RepoListPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/repos/:repo"
-            element={
-              <RequireAuth>
-                <RepoPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/recommendations"
-            element={
-              <RequireAuth>
-                <RecommendationsPage />
-              </RequireAuth>
-            }
-          />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
         </Routes>
       </main>
-      <div style={{ maxWidth: 1152, width: "100%", margin: "0 auto", padding: "0 24px" }}>
+      <div
+        style={{
+          maxWidth: 1152,
+          width: "100%",
+          margin: "0 auto",
+          padding: "0 24px",
+        }}
+      >
         <SiteFooter />
       </div>
     </div>

@@ -1,408 +1,255 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Button } from "@/components/Button";
 import { KpiCard } from "@/components/KpiCard";
-import { RecommendationDiffCard } from "@/components/RecommendationDiffCard";
-import { ScoreTrend } from "@/components/ScoreTrend";
-import { StateBoundary } from "@/components/StateBoundary";
-import { useRepoRecommendations } from "@/hooks/useRepoRecommendations";
-import { useTrend } from "@/hooks/useTrend";
-import { useAnalytics } from "@/api/context";
-import { useSession } from "@/api/session";
-import { PILLARS, type Pillar, type Severity } from "@/types";
-import {
-  color,
-  deltaColor,
-  formatDelta,
-  gradeColor,
-  radius,
-  tabularNumeric,
-} from "@/design/tokens";
+import { ScoreTrend, type TrendPoint } from "@/components/ScoreTrend";
+import { WorkspaceScanProvider } from "@/api/WorkspaceScanProvider";
+import { useWorkspaceScan } from "@/api/workspaceScanContext";
+import { color, gradeColor, radius } from "@/design/tokens";
+import { PILLARS, type Pillar } from "@/types";
 
-export function RepoPage() {
-  const { repo = "" } = useParams<{ repo: string }>();
-  const decoded = decodeURIComponent(repo);
-  const [refreshKey, setRefreshKey] = useState(0);
-  const state = useTrend(decoded, 30, refreshKey);
-  const { staticMode } = useSession();
+function gradeFromScore(s: number): string {
+  if (s >= 95) return "S";
+  if (s >= 90) return "A";
+  if (s >= 80) return "B";
+  if (s >= 70) return "C";
+  if (s >= 60) return "D";
+  return "F";
+}
+
+interface Props {
+  fetcherOverride?: typeof fetch;
+}
+
+export function RepoPage({ fetcherOverride }: Props = {}) {
+  const { scanId = "", repoId = "" } = useParams<{
+    scanId: string;
+    repoId: string;
+  }>();
+  return (
+    <WorkspaceScanProvider scanId={scanId} fetcher={fetcherOverride}>
+      <RepoPageInner
+        repoPath={decodeURIComponent(repoId)}
+        scanId={scanId}
+      />
+    </WorkspaceScanProvider>
+  );
+}
+
+function RepoPageInner({
+  repoPath,
+  scanId,
+}: {
+  repoPath: string;
+  scanId: string;
+}) {
+  const env = useWorkspaceScan();
+  const [trendView, setTrendView] = useState<"overall" | "per_pillar">(
+    "overall",
+  );
+
+  if (!env)
+    return <p style={{ color: color.textMuted }}>Loading…</p>;
+
+  const child = env.children.find((c) => c.path === repoPath);
+
+  if (!child) {
+    const isQueuedOrScanning =
+      env.progress.in_flight.includes(repoPath) ||
+      (env.status === "in_progress" &&
+        !env.stats.children_failed_paths.includes(repoPath));
+    return (
+      <div
+        style={{
+          textAlign: "center",
+          padding: 60,
+          color: color.textMuted,
+        }}
+      >
+        <p>
+          {isQueuedOrScanning
+            ? "Not scanned yet. This repo will appear when its scan completes."
+            : `No data for ${repoPath} in this scan.`}
+        </p>
+        <Link to={`/workspaces/${scanId}`}>← back to workspace</Link>
+      </div>
+    );
+  }
+
+  const grade = gradeFromScore(child.overall_score);
+  const points: TrendPoint[] = [
+    { scanned_at: env.started_at, overall_score: child.overall_score },
+  ];
 
   return (
     <>
-      <nav style={{ marginBottom: 12, fontSize: 13 }}>
-        <Link
-          to="/repos"
-          style={{ color: color.textMuted, textDecoration: "none" }}
-        >
-          ← All repos
+      <div style={{ fontSize: 12, color: color.textMuted, marginBottom: 4 }}>
+        <Link to={`/workspaces/${scanId}`} style={{ color: color.textMuted }}>
+          ← {env.repo_path}
         </Link>
-      </nav>
+      </div>
       <header
         style={{
           display: "flex",
           justifyContent: "space-between",
-          alignItems: "baseline",
-          marginBottom: 20,
+          alignItems: "flex-start",
+          marginBottom: 16,
         }}
       >
-        <h1 style={{ margin: 0, fontSize: 24 }}>
-          <code>{decoded}</code>
-        </h1>
-        {!staticMode && (
-          <RescanButton repo={decoded} onDone={() => setRefreshKey((k) => k + 1)} />
-        )}
+        <div>
+          <h1
+            style={{
+              margin: 0,
+              fontSize: 20,
+              color: color.textPrimary,
+            }}
+          >
+            <code>{repoPath.split("/").pop()}</code>
+          </h1>
+          <div
+            style={{
+              color: color.textMuted,
+              fontSize: 12,
+              marginTop: 4,
+            }}
+          >
+            {repoPath}
+          </div>
+        </div>
       </header>
 
-      <StateBoundary state={state}>
-        {(trend) => {
-          const latest = trend.points[trend.points.length - 1];
-          return (
-            <>
-              <section
-                style={{
-                  display: "grid",
-                  gridTemplateColumns:
-                    "repeat(auto-fit, minmax(180px, 1fr))",
-                  gap: 16,
-                  marginBottom: 24,
-                }}
-              >
-                <KpiCard
-                  label="Score"
-                  value={latest ? latest.overall_score.toFixed(1) : "—"}
-                  accent={
-                    latest
-                      ? gradeColor(
-                          gradeFromScore(latest.overall_score),
-                        )
-                      : undefined
-                  }
-                  hint={
-                    latest
-                      ? `grade ${gradeFromScore(latest.overall_score)}`
-                      : undefined
-                  }
-                />
-                <KpiCard
-                  label={`Δ over ${trend.delta_window_days} days`}
-                  value={formatDelta(trend.score_delta)}
-                  accent={deltaColor(trend.score_delta)}
-                  hint="vs. baseline at window start"
-                />
-                <KpiCard
-                  label="Snapshots"
-                  value={String(trend.points.length)}
-                  hint="scan history depth"
-                />
-                <KpiCard
-                  label="Optimization events"
-                  value={String(trend.optimization_events.length)}
-                  hint="user-claimed fix moments"
-                />
-              </section>
-
-              <section
-                style={{
-                  background: color.bgSurface,
-                  border: `1px solid ${color.borderDefault}`,
-                  borderRadius: radius.card,
-                  padding: 16,
-                  marginBottom: 24,
-                }}
-              >
-                <h2 style={{ marginTop: 0, fontSize: 16 }}>Score trend</h2>
-                <ScoreTrend
-                  points={trend.points}
-                  events={trend.optimization_events}
-                />
-              </section>
-
-              {trend.optimization_events.length > 0 && (
-                <section
-                  style={{
-                    background: color.bgSurface,
-                    border: `1px solid ${color.borderDefault}`,
-                    borderRadius: radius.card,
-                    padding: 16,
-                    marginBottom: 24,
-                  }}
-                >
-                  <h2 style={{ marginTop: 0, fontSize: 16 }}>
-                    Optimization events
-                  </h2>
-                  <table
-                    style={{
-                      width: "100%",
-                      borderCollapse: "collapse",
-                      fontSize: 13,
-                    }}
-                  >
-                    <thead>
-                      <tr
-                        style={{
-                          color: color.textMuted,
-                          textAlign: "left",
-                          borderBottom: `1px solid ${color.borderDefault}`,
-                        }}
-                      >
-                        <th style={{ padding: "6px 8px" }}>Date</th>
-                        <th style={{ padding: "6px 8px" }}>Label</th>
-                        <th
-                          style={{ padding: "6px 8px", textAlign: "right" }}
-                        >
-                          Before
-                        </th>
-                        <th
-                          style={{ padding: "6px 8px", textAlign: "right" }}
-                        >
-                          After
-                        </th>
-                        <th
-                          style={{ padding: "6px 8px", textAlign: "right" }}
-                        >
-                          Δ
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {trend.optimization_events.map((ev, i) => {
-                        const delta =
-                          ev.score_before !== null && ev.score_after !== null
-                            ? ev.score_after - ev.score_before
-                            : null;
-                        return (
-                          <tr key={`${ev.timestamp}-${i}`}>
-                            <td style={{ padding: "6px 8px" }}>
-                              {new Date(ev.timestamp).toLocaleDateString()}
-                            </td>
-                            <td style={{ padding: "6px 8px" }}>{ev.label}</td>
-                            <td
-                              style={{
-                                padding: "6px 8px",
-                                textAlign: "right",
-                                ...tabularNumeric,
-                              }}
-                            >
-                              {ev.score_before?.toFixed(1) ?? "—"}
-                            </td>
-                            <td
-                              style={{
-                                padding: "6px 8px",
-                                textAlign: "right",
-                                ...tabularNumeric,
-                              }}
-                            >
-                              {ev.score_after?.toFixed(1) ?? "—"}
-                            </td>
-                            <td
-                              style={{
-                                padding: "6px 8px",
-                                textAlign: "right",
-                                color:
-                                  delta === null
-                                    ? color.textMuted
-                                    : deltaColor(delta),
-                                ...tabularNumeric,
-                              }}
-                            >
-                              {delta === null ? "—" : formatDelta(delta)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </section>
-              )}
-            </>
-          );
+      <section
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gap: 12,
+          marginBottom: 16,
         }}
-      </StateBoundary>
+      >
+        <KpiCard
+          label="Score"
+          value={child.overall_score.toFixed(1)}
+          accent={gradeColor(grade)}
+          hint={`grade ${grade}`}
+        />
+        <KpiCard
+          label="Pillar count"
+          value={String(Object.keys(child.pillar_scores).length)}
+          hint="scored pillars"
+        />
+      </section>
 
       <section
         style={{
           background: color.bgSurface,
           border: `1px solid ${color.borderDefault}`,
           borderRadius: radius.card,
-          padding: 16,
+          padding: 14,
+          marginBottom: 16,
         }}
       >
-        <RepoCodeReview repo={decoded} refreshKey={refreshKey} />
-      </section>
-    </>
-  );
-}
-
-function gradeFromScore(score: number): string {
-  if (score >= 95) return "S";
-  if (score >= 90) return "A";
-  if (score >= 80) return "B";
-  if (score >= 70) return "C";
-  if (score >= 60) return "D";
-  return "F";
-}
-
-function RescanButton({
-  repo,
-  onDone,
-}: {
-  repo: string;
-  onDone: () => void;
-}) {
-  const { client, tenantId } = useAnalytics();
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
-      <Button
-        variant="secondary"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          setErr(null);
-          try {
-            await client.scanRepo(tenantId, repo);
-            onDone();
-          } catch (e: unknown) {
-            setErr(e instanceof Error ? e.message : String(e));
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        {busy ? "Rescanning…" : "Rescan"}
-      </Button>
-      {err && (
-        <span role="alert" style={{ color: color.danger, fontSize: 12 }}>
-          {err}
-        </span>
-      )}
-    </div>
-  );
-}
-
-type SeverityFilter = Severity | "all";
-type PillarFilter = Pillar | "all";
-
-function RepoCodeReview({ repo, refreshKey }: { repo: string; refreshKey: number }) {
-  const state = useRepoRecommendations(repo, 50, refreshKey);
-  const [pillarFilter, setPillarFilter] = useState<PillarFilter>("all");
-  const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
-
-  return (
-    <>
-      <header
-        style={{
-          display: "flex",
-          alignItems: "baseline",
-          justifyContent: "space-between",
-          gap: 12,
-          flexWrap: "wrap",
-          marginBottom: 12,
-        }}
-      >
-        <div>
-          <h2 style={{ margin: 0, fontSize: 16 }}>Code review</h2>
-          <p
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "baseline",
+            marginBottom: 8,
+          }}
+        >
+          <div
             style={{
-              margin: "4px 0 0",
               fontSize: 13,
-              color: color.textMuted,
+              color: color.textPrimary,
+              fontWeight: 600,
             }}
           >
-            Each finding from the latest scan, with file context and a
-            suggested patch where the rule provides one.
-          </p>
+            Score trend
+          </div>
+          <div style={{ fontSize: 11, color: color.textMuted }}>
+            view:{" "}
+            <button
+              onClick={() => setTrendView("overall")}
+              style={{
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+                color:
+                  trendView === "overall"
+                    ? color.accentPrimary
+                    : color.textMuted,
+              }}
+            >
+              overall
+            </button>
+            {" · "}
+            <button
+              onClick={() => setTrendView("per_pillar")}
+              style={{
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+                color:
+                  trendView === "per_pillar"
+                    ? color.accentPrimary
+                    : color.textMuted,
+              }}
+            >
+              per-pillar
+            </button>
+          </div>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <FilterSelect<PillarFilter>
-            label="pillar"
-            value={pillarFilter}
-            onChange={setPillarFilter}
-            options={[
-              { value: "all", label: "all pillars" },
-              ...PILLARS.map((p) => ({ value: p, label: p.replace("_", " ") })),
-            ]}
-          />
-          <FilterSelect<SeverityFilter>
-            label="severity"
-            value={severityFilter}
-            onChange={setSeverityFilter}
-            options={[
-              { value: "all", label: "all severities" },
-              { value: "error", label: "error" },
-              { value: "warn", label: "warn" },
-              { value: "info", label: "info" },
-            ]}
-          />
+        <ScoreTrend points={points} events={[]} />
+        <div style={{ marginTop: 4, fontSize: 11, color: color.textFaint }}>
+          {trendView === "overall"
+            ? "Showing overall score across visible scans."
+            : "Per-pillar view arrives once multi-scan trend data is available."}
         </div>
-      </header>
+      </section>
 
-      <StateBoundary state={state}>
-        {(payload) => {
-          const items = payload.items.filter(
-            (r) =>
-              (pillarFilter === "all" || r.pillar === pillarFilter) &&
-              (severityFilter === "all" || r.severity === severityFilter),
-          );
-          if (payload.items.length === 0) {
-            return (
-              <p style={{ color: color.textMuted, marginTop: 8 }}>
-                No findings on the most recent scan — clean repo.
-              </p>
-            );
-          }
-          if (items.length === 0) {
-            return (
-              <p style={{ color: color.textMuted, marginTop: 8 }}>
-                No recommendations match the current filters.
-              </p>
-            );
-          }
-          return (
-            <div>
-              {items.map((rec) => (
-                <RecommendationDiffCard key={rec.id} rec={rec} />
-              ))}
-            </div>
-          );
-        }}
-      </StateBoundary>
-    </>
-  );
-}
-
-function FilterSelect<T extends string>({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: T;
-  onChange: (v: T) => void;
-  options: { value: T; label: string }[];
-}) {
-  return (
-    <label style={{ fontSize: 12, color: color.textMuted }}>
-      <span style={{ marginRight: 6 }}>{label}:</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value as T)}
+      <section
         style={{
-          background: color.bgSurfaceRaised,
-          color: color.textPrimary,
+          background: color.bgSurface,
           border: `1px solid ${color.borderDefault}`,
-          borderRadius: 6,
-          padding: "4px 8px",
-          fontSize: 12,
+          borderRadius: radius.card,
+          padding: 14,
         }}
       >
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
-    </label>
+        <div
+          style={{
+            fontSize: 13,
+            color: color.textPrimary,
+            fontWeight: 600,
+            marginBottom: 8,
+          }}
+        >
+          Pillar scores
+        </div>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <tbody>
+            {PILLARS.map((p) => {
+              const v = child.pillar_scores[p as Pillar];
+              if (v == null) return null;
+              return (
+                <tr key={p}>
+                  <td
+                    style={{ padding: "6px 0", color: color.textSecondary }}
+                  >
+                    {p.replace("_", " ")}
+                  </td>
+                  <td
+                    style={{
+                      padding: "6px 0",
+                      textAlign: "right",
+                      color: color.textPrimary,
+                    }}
+                  >
+                    {v.toFixed(1)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+    </>
   );
 }

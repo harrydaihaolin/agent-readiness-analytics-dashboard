@@ -15,9 +15,10 @@ and do-not-touch paths.
 ## What Claude should never do here
 
 - Compute aggregates, deltas, or rankings on the client. That logic
-  belongs in `agent-readiness-analytics`.
-- Reach around `src/api/client.ts`. All HTTP must go through it so
-  auth/error handling stay uniform.
+  belongs in `agent-readiness` (scanner) where the on-disk envelope
+  is authored.
+- Reach around `src/api/scanFetcher.ts`. All fetches must go through
+  it so the `INLINED` static-report path stays uniform.
 - Skip pre-commit hooks with `--no-verify`.
 
 ## Headless contract

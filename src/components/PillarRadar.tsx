@@ -7,28 +7,41 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from "recharts";
-import { PILLARS, type Pillar } from "@/types";
 import { color } from "@/design/tokens";
 
-interface Props {
-  pillars: Record<Pillar, number>;
-  weakest?: Pillar;
-}
-
-const LABEL: Record<Pillar, string> = {
+const LABEL: Record<string, string> = {
   cognitive_load: "Cognitive Load",
   feedback: "Feedback",
   flow: "Flow",
   safety: "Safety",
+  ontology: "Ontology",
+  coordination: "Coordination",
 };
 
+const DISPLAY_ORDER = [
+  "cognitive_load",
+  "feedback",
+  "flow",
+  "safety",
+  "ontology",
+];
+
+interface Props {
+  pillars: Record<string, number>;
+  weakest?: string;
+}
+
 export function PillarRadar({ pillars }: Props) {
-  const data = PILLARS.map((p) => ({
-    pillar: LABEL[p],
-    score: pillars[p] ?? 0,
+  const data = DISPLAY_ORDER.filter((p) => pillars[p] != null).map((p) => ({
+    pillar: LABEL[p] ?? p,
+    score: pillars[p],
   }));
   return (
-    <div role="figure" aria-label="pillar radar" style={{ width: "100%", height: 280 }}>
+    <div
+      role="figure"
+      aria-label="pillar radar"
+      style={{ width: "100%", height: 280 }}
+    >
       <ResponsiveContainer>
         <RadarChart data={data} outerRadius={100}>
           <PolarGrid stroke="rgba(255,255,255,0.18)" />
