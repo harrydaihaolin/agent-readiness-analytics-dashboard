@@ -63,10 +63,12 @@ jobs:
       - name: Verify static data shipped with build
         run: |
           set -euo pipefail
+          # Post-2026-05-25: workspace-first rewrite ships index.json
+          # (workspace catalog) instead of the tenant-keyed fixture tree.
           test -f dist/data/healthz.json
-          test -f dist/data/tenants/agent-readiness-project/overview.json
+          test -f dist/data/index.json
           python3 -c 'import json; json.load(open("dist/data/healthz.json"))'
-          python3 -c 'import json; json.load(open("dist/data/tenants/agent-readiness-project/overview.json"))'
+          python3 -c 'import json; json.load(open("dist/data/index.json"))'
 
   self-scan:
     runs-on: ubuntu-latest
