@@ -3,6 +3,7 @@ import { ActiveScansStrip } from "@/components/ActiveScansStrip";
 import { BrandMark } from "@/components/BrandMark";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HistoryPage } from "@/pages/HistoryPage";
+import { LivePage } from "@/pages/LivePage";
 import { RepoPage } from "@/pages/Repo";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { WorkspacePage } from "@/pages/WorkspacePage";
@@ -93,6 +94,8 @@ export function App() {
             path="/workspaces/:scanId/repos/:repoId"
             element={<RepoPage />}
           />
+          {/* Bundle D — live dashboard mode (SSE + interactive prompts). */}
+          <Route path="/live/:scanId" element={<LivePage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
