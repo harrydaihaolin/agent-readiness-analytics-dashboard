@@ -16,9 +16,12 @@
 import { useParams } from "react-router-dom";
 import { ExitDashboardButton } from "@/components/ExitDashboardButton";
 import { PromptsQueue } from "@/components/PromptsQueue";
+import { CompletionScoreboard } from "@/components/live/CompletionScoreboard";
+import { LiveRepoCard } from "@/components/live/LiveRepoCard";
+import { ReconfigureButton } from "@/components/live/ReconfigureButton";
 import { WorkspaceScanSSEProvider } from "@/api/WorkspaceScanSSEProvider";
 import { useLiveWorkspaceScan } from "@/api/workspaceScanSSEContext";
-import { color, radius } from "@/design/tokens";
+import { color, radius, space } from "@/design/tokens";
 
 interface PageProps {
   // Test seam — defaults to the real EventSource + fetch.
@@ -77,7 +80,10 @@ function LivePageInner({
               ` · overall ${snap.overall_score.toFixed(1)}`}
           </div>
         </div>
-        <ExitDashboardButton scanId={scanId} fetcher={fetcher} />
+        <div style={{ display: "flex", gap: space.sm, alignItems: "center" }}>
+          <ReconfigureButton scanId={scanId} fetcher={fetcher} />
+          <ExitDashboardButton scanId={scanId} fetcher={fetcher} />
+        </div>
       </header>
 
       <PromptsQueue
@@ -85,6 +91,14 @@ function LivePageInner({
         prompts={live.pendingPrompts}
         fetcher={fetcher}
       />
+
+      {snap.status === "completed" && snap.overall_score != null && (
+        <CompletionScoreboard
+          overallScore={snap.overall_score}
+          pillarScores={snap.pillar_scores ?? {}}
+          repoCount={snap.children.length}
+        />
+      )}
 
       <section
         style={{
@@ -102,7 +116,7 @@ function LivePageInner({
 }
 
 function RepoGrid() {
-  const { snapshot } = useLiveWorkspaceScan();
+  const { snapshot, repoProgress } = useLiveWorkspaceScan();
   if (!snapshot) return null;
   const children = snapshot.children;
   return (
@@ -111,39 +125,22 @@ function RepoGrid() {
       aria-label="repo-grid"
       style={{
         display: "grid",
-        gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
-        gap: 8,
+        gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
+        gap: space.lg,
       }}
     >
       {children.map((c) => {
         const state = snapshot.repo_states[c.id] ?? "queued";
-        const score = snapshot.repo_scores[c.id];
-        const counts = snapshot.repo_finding_counts[c.id];
+        const score = snapshot.repo_scores[c.id] ?? null;
+        const progress = repoProgress[c.id] ?? 0;
         return (
-          <div
+          <LiveRepoCard
             key={c.id}
-            role="gridcell"
-            aria-label={`repo-${c.id}`}
-            style={{
-              background: color.bgSurface,
-              border: `1px solid ${color.borderDefault}`,
-              borderRadius: radius.card,
-              padding: 10,
-              fontSize: 12,
-              color: color.textPrimary,
-            }}
-          >
-            <div style={{ fontWeight: 600 }}>{c.name}</div>
-            <div style={{ color: color.textFaint, fontSize: 11 }}>
-              {state}
-              {typeof score === "number" && ` · ${score.toFixed(1)}`}
-            </div>
-            {counts && (
-              <div style={{ marginTop: 4, color: color.textMuted }}>
-                {counts.warn} warn · {counts.error} err
-              </div>
-            )}
-          </div>
+            repo={{ id: c.id, name: c.name, path: c.path }}
+            state={state}
+            progressPct={progress}
+            score={score}
+          />
         );
       })}
     </div>
