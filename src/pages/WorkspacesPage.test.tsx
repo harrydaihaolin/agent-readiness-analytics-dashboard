@@ -21,9 +21,10 @@ describe("WorkspacesPage", () => {
     );
     await waitFor(() => expect(screen.getByText("scan-y")).toBeInTheDocument());
     expect(screen.getByText("scan-x")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /start a new scan/i })).toBeInTheDocument();
   });
 
-  it("shows empty state + 'Start new scan' card when no scans", async () => {
+  it("shows Start a new scan kickoff when history is empty", async () => {
     const fetcher = vi.fn().mockResolvedValue({
       ok: true, status: 200, json: async () => ({ scans: [] }),
     });
@@ -32,7 +33,22 @@ describe("WorkspacesPage", () => {
         <WorkspacesPage fetcherOverride={fetcher as unknown as typeof fetch} />
       </MemoryRouter>,
     );
-    await waitFor(() => expect(screen.getByText(/no scans yet/i)).toBeInTheDocument());
-    expect(screen.getByText(/start your first scan/i)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /start a new scan/i })).toBeInTheDocument(),
+    );
+    expect(screen.getByText(/agent-readiness inspect/i)).toBeInTheDocument();
+    expect(screen.getByText(/agent-readiness scan-workspace/i)).toBeInTheDocument();
+  });
+
+  it("shows empty state message when no scans", async () => {
+    const fetcher = vi.fn().mockResolvedValue({
+      ok: true, status: 200, json: async () => ({ scans: [] }),
+    });
+    render(
+      <MemoryRouter>
+        <WorkspacesPage fetcherOverride={fetcher as unknown as typeof fetch} />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByText(/no scans on this machine yet/i)).toBeInTheDocument());
   });
 });

@@ -36,32 +36,19 @@ export function WorkspacesPage({ fetcherOverride }: Props = {}) {
 
   if (scans.length === 0) {
     return (
-      <div style={{ textAlign: "center", padding: 60 }}>
-        <h1 style={{ fontSize: fontSize.xl, color: color.textPrimary }}>
-          No scans yet
-        </h1>
-        <p style={{ color: color.textMuted, marginTop: space.sm }}>
-          Start your first scan from the terminal:
+      <div style={{ padding: `${space["2xl"]}px 0` }}>
+        <StartNewScanKickoff />
+        <p style={{ textAlign: "center", color: color.textMuted, marginTop: space["3xl"] }}>
+          No scans on this machine yet.
         </p>
-        <pre
-          style={{
-            display: "inline-block",
-            padding: `${space.md}px ${space.lg}px`,
-            background: color.bgSurfaceRaised,
-            borderRadius: radius.button,
-            color: color.textSecondary,
-            marginTop: space.lg,
-          }}
-        >
-          agent-readiness scan-workspace ~/some/path
-        </pre>
       </div>
     );
   }
 
   return (
     <div>
-      <h1 style={{ color: color.textPrimary, fontSize: fontSize.xl, margin: 0 }}>
+      <StartNewScanKickoff />
+      <h1 style={{ color: color.textPrimary, fontSize: fontSize.xl, margin: `${space["3xl"]}px 0 0 0` }}>
         Scan history
       </h1>
       <p style={{ color: color.textMuted, marginTop: space.sm }}>
@@ -73,6 +60,40 @@ export function WorkspacesPage({ fetcherOverride }: Props = {}) {
         ))}
       </div>
     </div>
+  );
+}
+
+function StartNewScanKickoff() {
+  return (
+    <section
+      style={{
+        padding: space["2xl"],
+        background: color.bgSurfaceRaised,
+        border: `1px solid ${color.borderDefault}`,
+        borderRadius: radius.card,
+      }}
+    >
+      <h2 style={{ margin: 0, fontSize: fontSize.lg, color: color.textPrimary }}>
+        Start a new scan
+      </h2>
+      <p style={{ color: color.textMuted, fontSize: fontSize.sm, marginTop: space.sm }}>
+        The dashboard cannot start scans itself. Run a command in your terminal, or ask your
+        assistant to invoke the agent-readiness MCP tool.
+      </p>
+      <pre
+        style={{
+          marginTop: space.lg,
+          padding: `${space.md}px ${space.lg}px`,
+          background: color.bgSurface,
+          borderRadius: radius.button,
+          color: color.textSecondary,
+          fontSize: fontSize.sm,
+          overflowX: "auto",
+        }}
+      >
+        {`agent-readiness inspect <path>\nagent-readiness scan-workspace <path>`}
+      </pre>
+    </section>
   );
 }
 
