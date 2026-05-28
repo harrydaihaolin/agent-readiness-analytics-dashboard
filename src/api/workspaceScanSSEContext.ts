@@ -13,22 +13,21 @@ import type {
   RepoFindingAddedEvent,
   WorkspaceScanSnapshot,
 } from "@/types";
+import type { OnboardingEvent } from "@/types/onboarding";
 
 export interface LiveWorkspaceState {
   snapshot: WorkspaceScanSnapshot | null;
 
-  // Recent findings, newest-first, capped to avoid unbounded growth in
-  // long-running scans (the page can pop bottom entries).
   recentFindings: RepoFindingAddedEvent[];
 
-  // Recent log lines, capped similarly.
   recentLogs: LogLineEvent[];
 
-  // True between snapshot fetch start and first SSE event delivery.
+  repoProgress: Record<string, number>;
+
+  lastOnboardingEvent: OnboardingEvent | null;
+
   connecting: boolean;
 
-  // True after the EventSource emits `error` and our retry budget is
-  // exhausted, OR after the snapshot fetch fails outright.
   errored: boolean;
   errorMessage: string | null;
 }

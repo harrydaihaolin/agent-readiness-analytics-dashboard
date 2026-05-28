@@ -4,6 +4,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HistoryPage } from "@/pages/HistoryPage";
 import { LivePage } from "@/pages/LivePage";
+import { OnboardingPage } from "@/pages/OnboardingPage";
 import { RepoPage } from "@/pages/Repo";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { WorkspacePage } from "@/pages/WorkspacePage";
@@ -95,6 +96,7 @@ export function App() {
             element={<RepoPage />}
           />
           {/* Bundle D — live dashboard mode (SSE + interactive prompts). */}
+          <Route path="/onboarding/:scanId" element={<OnboardingPage />} />
           <Route path="/live/:scanId" element={<LivePage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/settings" element={<SettingsPage />} />

@@ -280,7 +280,8 @@ export type SSEEvent =
   | PromptRequestedEvent
   | PromptAnsweredEvent
   | PromptExpiredEvent
-  | LogLineEvent;
+  | LogLineEvent
+  | import("./onboarding").OnboardingEvent;
 
 // ---------------------------------------------------------------------
 // Prompt persistence record (one line of prompts.jsonl)

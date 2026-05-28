@@ -1,116 +1,155 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+
+import { fetchScans } from "@/api/onboardingClient";
 import { Button } from "@/components/Button";
-import { WorkspaceCard } from "@/components/WorkspaceCard";
-import { ScanCommandModal } from "@/components/ScanCommandModal";
-import {
-  useActiveScans,
-  useScanIndex,
-} from "@/api/scanIndexContext";
-import { color } from "@/design/tokens";
+import type { ScanIndexRow } from "@/types/onboarding";
+import { color, fontSize, radius, space } from "@/design/tokens";
 
-export function WorkspacesPage() {
-  const idx = useScanIndex();
-  const active = useActiveScans();
-  const [modalOpen, setModalOpen] = useState(false);
-  const [sortBy, setSortBy] = useState<"overall" | "name" | "last_scan">(
-    "overall",
-  );
+interface Props {
+  fetcherOverride?: typeof fetch;
+}
 
-  if (!idx) {
-    return (
-      <p style={{ color: color.textMuted }}>Loading workspaces…</p>
-    );
+export function WorkspacesPage({ fetcherOverride }: Props = {}) {
+  const [scans, setScans] = useState<ScanIndexRow[] | null>(null);
+  const [errored, setErrored] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const idx = await fetchScans(fetcherOverride);
+        if (!cancelled) setScans(idx.scans);
+      } catch {
+        if (!cancelled) setErrored(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [fetcherOverride]);
+
+  if (errored) {
+    return <p style={{ color: color.danger }}>Could not load scans.</p>;
+  }
+  if (scans === null) {
+    return <p style={{ color: color.textMuted }}>Loading scans…</p>;
   }
 
-  const activeIds = new Set(active.map((a) => a.scan_id));
-  const workspaces = [...idx.workspaces].sort((x, y) => {
-    if (sortBy === "name") {
-      return x.workspace_path.localeCompare(y.workspace_path);
-    }
-    if (sortBy === "last_scan") {
-      return (y.completed_at ?? "").localeCompare(x.completed_at ?? "");
-    }
-    return (y.overall_score ?? -1) - (x.overall_score ?? -1);
-  });
-
-  if (workspaces.length === 0) {
+  if (scans.length === 0) {
     return (
-      <div
-        style={{
-          textAlign: "center",
-          padding: 60,
-          color: color.textMuted,
-        }}
-      >
-        <p>No workspaces yet.</p>
-        <p style={{ fontSize: 13, marginTop: 8 }}>
-          Run{" "}
-          <code>agent-readiness scan-and-view ~/some/path</code> in a
-          terminal to get started.
+      <div style={{ padding: `${space["2xl"]}px 0` }}>
+        <StartNewScanKickoff />
+        <p style={{ textAlign: "center", color: color.textMuted, marginTop: space["3xl"] }}>
+          No scans on this machine yet.
         </p>
-        <Button variant="primary" onClick={() => setModalOpen(true)}>
-          + Scan workspace
-        </Button>
-        {modalOpen && <ScanCommandModal onClose={() => setModalOpen(false)} />}
       </div>
     );
   }
 
   return (
-    <>
-      <header
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "baseline",
-          marginBottom: 14,
-        }}
-      >
-        <h1 style={{ margin: 0, fontSize: 22, color: color.textPrimary }}>
-          All workspaces ({workspaces.length})
-        </h1>
-        <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-          <span style={{ color: color.textMuted, fontSize: 12 }}>Sort:</span>
-          {(["overall", "name", "last_scan"] as const).map((k) => (
-            <button
-              key={k}
-              onClick={() => setSortBy(k)}
-              style={{
-                background: "none",
-                border: "none",
-                cursor: "pointer",
-                color: sortBy === k ? color.accentPrimary : color.textMuted,
-                fontSize: 12,
-              }}
-            >
-              {k.replace("_", " ")}
-            </button>
-          ))}
-          <Button variant="primary" onClick={() => setModalOpen(true)}>
-            + Scan workspace
-          </Button>
-        </div>
-      </header>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
-          gap: 12,
-        }}
-      >
-        {workspaces.map((ws) => {
-          const activeMatch = active.find((a) => a.scan_id === ws.scan_id);
-          return (
-            <WorkspaceCard
-              key={ws.scan_id}
-              ws={ws}
-              isActive={activeIds.has(ws.scan_id)}
-              activeProgress={activeMatch?.progress}
-            />
-          );
-        })}
+    <div>
+      <StartNewScanKickoff />
+      <h1 style={{ color: color.textPrimary, fontSize: fontSize.xl, margin: `${space["3xl"]}px 0 0 0` }}>
+        Scan history
+      </h1>
+      <p style={{ color: color.textMuted, marginTop: space.sm }}>
+        {scans.length} scan{scans.length === 1 ? "" : "s"} on this machine.
+      </p>
+      <div style={{ marginTop: space["2xl"], display: "flex", flexDirection: "column", gap: space.md }}>
+        {scans.map((row) => (
+          <ScanRow key={row.scan_id} row={row} />
+        ))}
       </div>
-      {modalOpen && <ScanCommandModal onClose={() => setModalOpen(false)} />}
-    </>
+    </div>
+  );
+}
+
+function StartNewScanKickoff() {
+  return (
+    <section
+      style={{
+        padding: space["2xl"],
+        background: color.bgSurfaceRaised,
+        border: `1px solid ${color.borderDefault}`,
+        borderRadius: radius.card,
+      }}
+    >
+      <h2 style={{ margin: 0, fontSize: fontSize.lg, color: color.textPrimary }}>
+        Start a new scan
+      </h2>
+      <p style={{ color: color.textMuted, fontSize: fontSize.sm, marginTop: space.sm }}>
+        The dashboard cannot start scans itself. Run a command in your terminal, or ask your
+        assistant to invoke the agent-readiness MCP tool.
+      </p>
+      <pre
+        style={{
+          marginTop: space.lg,
+          padding: `${space.md}px ${space.lg}px`,
+          background: color.bgSurface,
+          borderRadius: radius.button,
+          color: color.textSecondary,
+          fontSize: fontSize.sm,
+          overflowX: "auto",
+        }}
+      >
+        {`agent-readiness inspect <path>\nagent-readiness scan-workspace <path>`}
+      </pre>
+    </section>
+  );
+}
+
+function ScanRow({ row }: { row: ScanIndexRow }) {
+  const href =
+    row.status === "onboarding" ? `/onboarding/${row.scan_id}` : `/live/${row.scan_id}`;
+  return (
+    <Link
+      to={href}
+      style={{
+        display: "grid",
+        gridTemplateColumns: "1fr auto auto auto",
+        gap: space.lg,
+        alignItems: "center",
+        padding: space.lg,
+        background: color.bgSurface,
+        border: `1px solid ${color.borderDefault}`,
+        borderRadius: radius.card,
+        color: color.textPrimary,
+        textDecoration: "none",
+      }}
+    >
+      <div>
+        <div style={{ fontWeight: 600 }}>{row.scan_id}</div>
+        <div style={{ color: color.textMuted, fontSize: fontSize.xs, marginTop: 2 }}>
+          {row.type} · {row.repos_selected}/{row.repos_total} repos
+        </div>
+      </div>
+      <StatusPill status={row.status} />
+      <div style={{ color: color.textMuted, fontSize: fontSize.xs }}>
+        {new Date(row.created_at).toLocaleString()}
+      </div>
+      <Button variant="ghost">Open →</Button>
+    </Link>
+  );
+}
+
+function StatusPill({ status }: { status: ScanIndexRow["status"] }) {
+  const bg =
+    status === "completed" ? color.success :
+    status === "running" ? color.accentPrimary :
+    status === "failed" ? color.danger :
+    color.textMuted;
+  return (
+    <span
+      style={{
+        padding: "2px 10px",
+        borderRadius: radius.pill,
+        background: bg,
+        color: color.bgCanvas,
+        fontSize: fontSize.xs,
+        fontWeight: 600,
+        textTransform: "uppercase",
+      }}
+    >
+      {status}
+    </span>
   );
 }
