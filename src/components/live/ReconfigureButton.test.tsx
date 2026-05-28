@@ -17,7 +17,7 @@ describe("ReconfigureButton", () => {
     render(
       <MemoryRouter initialEntries={["/live/abc"]}>
         <Routes>
-          <Route path="/live/:scanId" element={<ReconfigureButton scanId="abc" fetcher={fetcher as any} />} />
+          <Route path="/live/:scanId" element={<ReconfigureButton scanId="abc" fetcher={fetcher as unknown as typeof fetch} />} />
           <Route path="/onboarding/:scanId" element={<div data-testid="onboarding">onboarding</div>} />
         </Routes>
       </MemoryRouter>,

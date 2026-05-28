@@ -16,7 +16,7 @@ describe("WorkspacesPage", () => {
     });
     render(
       <MemoryRouter>
-        <WorkspacesPage fetcherOverride={fetcher as any} />
+        <WorkspacesPage fetcherOverride={fetcher as unknown as typeof fetch} />
       </MemoryRouter>,
     );
     await waitFor(() => expect(screen.getByText("scan-y")).toBeInTheDocument());
@@ -29,7 +29,7 @@ describe("WorkspacesPage", () => {
     });
     render(
       <MemoryRouter>
-        <WorkspacesPage fetcherOverride={fetcher as any} />
+        <WorkspacesPage fetcherOverride={fetcher as unknown as typeof fetch} />
       </MemoryRouter>,
     );
     await waitFor(() => expect(screen.getByText(/no scans yet/i)).toBeInTheDocument());

@@ -95,7 +95,11 @@ function LivePageInner({
       {snap.status === "completed" && snap.overall_score != null && (
         <CompletionScoreboard
           overallScore={snap.overall_score}
-          pillarScores={snap.pillar_scores ?? {}}
+          pillarScores={Object.fromEntries(
+            Object.entries(snap.pillar_scores ?? {}).filter(
+              (entry): entry is [string, number] => typeof entry[1] === "number",
+            ),
+          )}
           repoCount={snap.children.length}
         />
       )}

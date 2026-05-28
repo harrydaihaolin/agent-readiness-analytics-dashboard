@@ -29,7 +29,7 @@ describe("OnboardingProvider", () => {
       ok: true, status: 200, json: async () => FAKE_STATE,
     });
     render(
-      <OnboardingProvider scanId="abc" fetcher={fetcher as any}>
+      <OnboardingProvider scanId="abc" fetcher={fetcher as unknown as typeof fetch}>
         <Probe />
       </OnboardingProvider>,
     );
@@ -57,21 +57,21 @@ describe("OnboardingProvider", () => {
       }
       throw new Error("unexpected url " + url);
     });
-    let ctx: any = null;
+    let ctx: ReturnType<typeof useOnboarding> | null = null;
     function Capture() {
       ctx = useOnboarding();
       return null;
     }
     render(
-      <OnboardingProvider scanId="abc" fetcher={fetcher as any}>
+      <OnboardingProvider scanId="abc" fetcher={fetcher as unknown as typeof fetch}>
         <Capture />
       </OnboardingProvider>,
     );
-    await waitFor(() => expect(ctx.phase).toBe("ready"));
+    await waitFor(() => expect(ctx!.phase).toBe("ready"));
     await act(async () => {
-      await ctx.commit("workspace", ["a", "b"]);
+      await ctx!.commit("workspace", ["a", "b"]);
     });
-    expect(ctx.phase).toBe("committed");
+    expect(ctx!.phase).toBe("committed");
     expect(getCalls).toBe(1);
   });
 });

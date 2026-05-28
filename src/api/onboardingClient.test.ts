@@ -14,7 +14,7 @@ describe("onboardingClient", () => {
       status: 200,
       json: async () => ({ scan_id: "abc", committed_type: "workspace" }),
     });
-    const state = await fetchOnboardingState("abc", fakeFetch as any);
+    const state = await fetchOnboardingState("abc", fakeFetch as unknown as typeof fetch);
     expect(state.scan_id).toBe("abc");
     expect(fakeFetch).toHaveBeenCalledWith(
       "/api/scans/abc/onboarding",
@@ -28,7 +28,7 @@ describe("onboardingClient", () => {
       status: 404,
       json: async () => ({ error: "missing" }),
     });
-    await expect(fetchOnboardingState("abc", fakeFetch as any)).rejects.toThrow(
+    await expect(fetchOnboardingState("abc", fakeFetch as unknown as typeof fetch)).rejects.toThrow(
       /404/,
     );
   });
@@ -42,7 +42,7 @@ describe("onboardingClient", () => {
     const resp = await postOnboardingCommit(
       "abc",
       { type: "workspace", selected_paths: ["a", "b"] },
-      fakeFetch as any,
+      fakeFetch as unknown as typeof fetch,
     );
     expect(resp.revision).toBe(1);
     expect(fakeFetch).toHaveBeenCalledWith(
@@ -64,7 +64,7 @@ describe("onboardingClient", () => {
         next_url: "/#/onboarding/abc",
       }),
     });
-    const resp = await postReconfigure("abc", fakeFetch as any);
+    const resp = await postReconfigure("abc", fakeFetch as unknown as typeof fetch);
     expect(resp.next_url).toBe("/#/onboarding/abc");
   });
 
@@ -76,7 +76,7 @@ describe("onboardingClient", () => {
         scans: [{ scan_id: "x", type: "workspace", created_at: "2026-05-27T00:00:00Z", status: "completed", repos_total: 3, repos_selected: 3 }],
       }),
     });
-    const idx = await fetchScans(fakeFetch as any);
+    const idx = await fetchScans(fakeFetch as unknown as typeof fetch);
     expect(idx.scans).toHaveLength(1);
   });
 });

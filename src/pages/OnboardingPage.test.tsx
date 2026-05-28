@@ -18,7 +18,7 @@ const SHARED_STATE = {
   created_at: "2026-05-27T00:00:00Z",
 };
 
-function mountAt(initialPath: string, fetcher: any) {
+function mountAt(initialPath: string, fetcher: typeof fetch) {
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
@@ -33,7 +33,7 @@ describe("OnboardingPage", () => {
     const fetcher = vi.fn().mockResolvedValue({
       ok: true, status: 200, json: async () => SHARED_STATE,
     });
-    mountAt("/onboarding/abc", fetcher);
+    mountAt("/onboarding/abc", fetcher as unknown as typeof fetch);
     await waitFor(() => screen.getByText(/Detected your project/i));
     expect(screen.getByRole("heading", { name: /Detected your project/i })).toBeInTheDocument();
   });
@@ -43,7 +43,7 @@ describe("OnboardingPage", () => {
     const fetcher = vi.fn().mockResolvedValue({
       ok: true, status: 200, json: async () => single,
     });
-    mountAt("/onboarding/abc", fetcher);
+    mountAt("/onboarding/abc", fetcher as unknown as typeof fetch);
     await waitFor(() => screen.getByText(/Detected your project/i));
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });

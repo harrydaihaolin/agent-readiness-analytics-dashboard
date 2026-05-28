@@ -65,7 +65,7 @@ describe("StepPickRepos", () => {
     const onNext = vi.fn();
     render(
       <OnboardingContext.Provider value={withCtx()}>
-        <StepPickRepos onNext={onNext} />
+        <StepPickRepos onNext={onNext} committedType="workspace" />
       </OnboardingContext.Provider>,
     );
     fireEvent.click(screen.getByRole("button", { name: /next/i }));
