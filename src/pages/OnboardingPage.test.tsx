@@ -47,4 +47,36 @@ describe("OnboardingPage", () => {
     await waitFor(() => screen.getByText(/Detected your project/i));
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
+
+  it("reconfigure resumes at Pick with prior selection pre-selected", async () => {
+    const repo = (name: string, path: string) => ({
+      path, name, has_git: true, has_readme: false, has_pyproject: false,
+      has_package_json: false, has_agents_md: false, size_kb: 10,
+      language_guess: null, last_commit: null,
+    });
+    const withSelection = {
+      ...SHARED_STATE,
+      committed_type: "workspace",
+      enumeration: {
+        root: "/x", root_has_git: false,
+        repos: ["a", "b", "c", "d", "e"].map((n) => repo(n, `/x/${n}`)),
+        directories_walked: 1, elapsed_ms: 1,
+      },
+      selection: {
+        type: "workspace" as const,
+        selected_paths: ["/x/a", "/x/b"],
+        revision: 1,
+        committed_at: "2026-05-27T00:00:00Z",
+      },
+    };
+    const fetcher = vi.fn().mockResolvedValue({
+      ok: true, status: 200, json: async () => withSelection,
+    });
+    mountAt("/onboarding/abc", fetcher as unknown as typeof fetch);
+    await waitFor(() => screen.getByText(/Pick repos to score/i));
+    expect(screen.queryByText(/Detected your project/i)).not.toBeInTheDocument();
+    const checkboxes = screen.getAllByRole("checkbox");
+    expect(checkboxes.filter((c) => c.getAttribute("aria-checked") === "true")).toHaveLength(2);
+    expect(checkboxes.filter((c) => c.getAttribute("aria-checked") === "false")).toHaveLength(3);
+  });
 });

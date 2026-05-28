@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { OnboardingProvider } from "@/api/OnboardingProvider";
@@ -29,6 +29,18 @@ function OnboardingPageInner() {
   const [stepIndex, setStepIndex] = useState(0);
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
   const [typeOverride, setTypeOverride] = useState<WorkspaceType | null>(null);
+  const resumeApplied = useRef(false);
+
+  useEffect(() => {
+    if (!state || resumeApplied.current) return;
+    resumeApplied.current = true;
+    const t = typeOverride ?? state.committed_type;
+    const priorPaths = state.selection?.selected_paths;
+    if (t !== "single_repo" && priorPaths && priorPaths.length > 0) {
+      setStepIndex(1);
+      setSelectedPaths(priorPaths);
+    }
+  }, [state, typeOverride]);
 
   if (phase === "loading") return <p style={{ color: color.textMuted }}>Loading…</p>;
   if (phase === "error") return <p style={{ color: color.danger }}>Onboarding error: {errorMessage}</p>;

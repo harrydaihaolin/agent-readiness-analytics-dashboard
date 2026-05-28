@@ -19,7 +19,11 @@ export function StepPickRepos({ onNext, committedType }: Props) {
   const repos = useMemo(() => state?.enumeration.repos ?? [], [state]);
   const allPaths = useMemo(() => repos.map((r) => r.path), [repos]);
 
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(allPaths));
+  const [selected, setSelected] = useState<Set<string>>(() => {
+    const prior = state?.selection?.selected_paths;
+    if (prior && prior.length > 0) return new Set(prior);
+    return new Set(allPaths);
+  });
   const [layout, setLayout] = useState<"flat" | "grouped">(
     committedType === "monorepo" ? "grouped" : "flat",
   );
