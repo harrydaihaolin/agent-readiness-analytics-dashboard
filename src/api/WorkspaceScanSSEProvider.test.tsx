@@ -340,4 +340,39 @@ describe("WorkspaceScanSSEProvider", () => {
 
     await waitFor(() => expect(onReconfigured).toHaveBeenCalledTimes(1));
   });
+
+  it("onboarding.reconfigured clears live grid state", async () => {
+    const fetcher = mockFetch(
+      makeSnapshot({
+        children: [{ id: "r1", name: "alpha", path: "/x/a" }],
+        repo_states: { r1: "scanning" },
+      }),
+    );
+    const { factory, es } = makeFactory();
+    render(
+      <WorkspaceScanSSEProvider
+        scanId="abc"
+        eventSourceFactory={factory}
+        fetcher={fetcher as unknown as typeof fetch}
+      >
+        <Probe />
+      </WorkspaceScanSSEProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("repo-count").textContent).toBe("1"),
+    );
+
+    act(() => {
+      es[0].dispatch("onboarding.reconfigured", {
+        seq: 102,
+        at: "2026-01-01T00:00:03Z",
+        event: "onboarding.reconfigured",
+        previous_revision: 2,
+      });
+    });
+
+    await waitFor(() =>
+      expect(screen.getByTestId("repo-count").textContent).toBe("0"),
+    );
+  });
 });

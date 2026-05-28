@@ -176,9 +176,12 @@ function applyEvent(state: LiveWorkspaceState, ev: SSEEvent): LiveWorkspaceState
         lastOnboardingEvent: ev as OnboardingEvent,
       };
     case "onboarding.reconfigured":
+      nextSnap.children = [];
+      nextSnap.repo_states = {};
       return {
         ...state,
         snapshot: nextSnap,
+        repoProgress: {},
         lastOnboardingEvent: ev as OnboardingEvent,
       };
     // repo.finding.added and log.line feed the side lists, not the snap.
