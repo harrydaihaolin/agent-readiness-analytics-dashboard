@@ -272,4 +272,72 @@ describe("WorkspaceScanSSEProvider", () => {
       expect(screen.getByTestId("findings-count").textContent).toBe("1"),
     );
   });
+
+  it("ignores onboarding.* events gracefully (no throw, no state change)", async () => {
+    const fetcher = mockFetch(makeSnapshot({ status: "running" }));
+    const { factory, es } = makeFactory();
+    render(
+      <WorkspaceScanSSEProvider
+        scanId="abc"
+        eventSourceFactory={factory}
+        fetcher={fetcher as unknown as typeof fetch}
+      >
+        <Probe />
+      </WorkspaceScanSSEProvider>,
+    );
+    await waitFor(() => expect(es.length).toBe(1));
+
+    act(() => {
+      es[0].dispatch("onboarding.enumerated", {
+        seq: 99,
+        at: "2026-01-01T00:00:00Z",
+        event: "onboarding.enumerated",
+        directories_walked: 10,
+        git_repos_found: 2,
+        root_has_git: false,
+        repos: [],
+        elapsed_ms: 5,
+      });
+      es[0].dispatch("onboarding.classified", {
+        seq: 100,
+        at: "2026-01-01T00:00:01Z",
+        event: "onboarding.classified",
+        suggested_type: "workspace",
+        confidence: "high",
+        rationale: "test",
+      });
+    });
+
+    await waitFor(() =>
+      expect(screen.getByTestId("status").textContent).toBe("running"),
+    );
+  });
+
+  it("onboarding.reconfigured triggers navigation hint via callback", async () => {
+    const fetcher = mockFetch(makeSnapshot());
+    const { factory, es } = makeFactory();
+    const onReconfigured = vi.fn();
+    render(
+      <WorkspaceScanSSEProvider
+        scanId="abc"
+        eventSourceFactory={factory}
+        fetcher={fetcher as unknown as typeof fetch}
+        onReconfigured={onReconfigured}
+      >
+        <Probe />
+      </WorkspaceScanSSEProvider>,
+    );
+    await waitFor(() => expect(es.length).toBe(1));
+
+    act(() => {
+      es[0].dispatch("onboarding.reconfigured", {
+        seq: 101,
+        at: "2026-01-01T00:00:02Z",
+        event: "onboarding.reconfigured",
+        previous_revision: 1,
+      });
+    });
+
+    await waitFor(() => expect(onReconfigured).toHaveBeenCalledTimes(1));
+  });
 });

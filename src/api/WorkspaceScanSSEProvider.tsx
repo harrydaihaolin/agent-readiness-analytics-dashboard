@@ -29,9 +29,11 @@ import type {
   LogLineEvent,
   PromptRecord,
   RepoFindingAddedEvent,
+  RepoEvaluatorTickEvent,
   SSEEvent,
   WorkspaceScanSnapshot,
 } from "@/types";
+import type { OnboardingEvent } from "@/types/onboarding";
 
 const MAX_FINDINGS = 100;
 const MAX_LOGS = 200;
@@ -53,10 +55,9 @@ export type EventSourceFactory = (url: string) => EventSourceLike;
 interface ProviderProps {
   scanId: string;
   children: ReactNode;
-  // Test seam — defaults to `(url) => new EventSource(url)`.
   eventSourceFactory?: EventSourceFactory;
-  // Test seam — defaults to global fetch.
   fetcher?: typeof fetch;
+  onReconfigured?: () => void;
 }
 
 type Action =
@@ -157,10 +158,29 @@ function applyEvent(state: LiveWorkspaceState, ev: SSEEvent): LiveWorkspaceState
         nextSnap.default_used_for = [...nextSnap.default_used_for, ev.prompt_id];
       }
       break;
-    // repo.evaluator.tick is silent for snapshot purposes (a progress
-    // bar can compute itself from the running repo's bool state).
-    case "repo.evaluator.tick":
-      break;
+    // repo.evaluator.tick updates per-repo progress for the water-flow bar.
+    case "repo.evaluator.tick": {
+      const tick = ev as RepoEvaluatorTickEvent;
+      return {
+        ...state,
+        snapshot: nextSnap,
+        repoProgress: { ...state.repoProgress, [tick.repo_id]: tick.progress_pct },
+      };
+    }
+    case "onboarding.enumerated":
+    case "onboarding.classified":
+    case "onboarding.committed":
+      return {
+        ...state,
+        snapshot: nextSnap,
+        lastOnboardingEvent: ev as OnboardingEvent,
+      };
+    case "onboarding.reconfigured":
+      return {
+        ...state,
+        snapshot: nextSnap,
+        lastOnboardingEvent: ev as OnboardingEvent,
+      };
     // repo.finding.added and log.line feed the side lists, not the snap.
     case "repo.finding.added":
       return {
@@ -216,6 +236,8 @@ const INITIAL_STATE: LiveWorkspaceState = {
   snapshot: null,
   recentFindings: [],
   recentLogs: [],
+  repoProgress: {},
+  lastOnboardingEvent: null,
   connecting: true,
   errored: false,
   errorMessage: null,
@@ -226,6 +248,7 @@ export function WorkspaceScanSSEProvider({
   children,
   eventSourceFactory,
   fetcher,
+  onReconfigured,
 }: ProviderProps) {
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE);
   const esRef = useRef<EventSourceLike | null>(null);
@@ -254,6 +277,9 @@ export function WorkspaceScanSSEProvider({
           if (!("data" in event)) return;
           try {
             const parsed = JSON.parse((event as MessageEvent).data as string) as SSEEvent;
+            if (parsed.event === "onboarding.reconfigured") {
+              onReconfigured?.();
+            }
             dispatch({ type: "sse/event", event: parsed });
           } catch {
             // skip malformed payload — the server contract is strict
@@ -286,6 +312,10 @@ export function WorkspaceScanSSEProvider({
           "prompt.answered",
           "prompt.expired",
           "log.line",
+          "onboarding.enumerated",
+          "onboarding.classified",
+          "onboarding.committed",
+          "onboarding.reconfigured",
         ];
         for (const k of kinds) es.addEventListener(k, onMessage);
         es.addEventListener("error", onError);
@@ -302,7 +332,7 @@ export function WorkspaceScanSSEProvider({
       esRef.current?.close();
       esRef.current = null;
     };
-  }, [scanId, eventSourceFactory, fetcher]);
+  }, [scanId, eventSourceFactory, fetcher, onReconfigured]);
 
   return (
     <LiveWorkspaceContext.Provider
