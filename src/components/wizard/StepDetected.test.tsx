@@ -60,4 +60,23 @@ describe("StepDetected", () => {
     fireEvent.click(screen.getByRole("button", { name: /next/i }));
     expect(onNext).toHaveBeenCalledTimes(1);
   });
+
+  it("shows classifier suggestion even when committedType differs", () => {
+    const state = {
+      ...FAKE_STATE,
+      committed_type: "monorepo" as const,
+      classification: {
+        suggested_type: "workspace" as const,
+        confidence: "high" as const,
+        rationale: "looks like independent repos",
+      },
+    };
+    render(
+      <OnboardingContext.Provider value={withCtx(state)}>
+        <StepDetected onNext={() => {}} onSwitchType={() => {}} committedType="monorepo" />
+      </OnboardingContext.Provider>,
+    );
+    expect(screen.getByText(/^workspace$/i)).toBeInTheDocument();
+    expect(screen.getByText(/differs from CLI command/i)).toBeInTheDocument();
+  });
 });

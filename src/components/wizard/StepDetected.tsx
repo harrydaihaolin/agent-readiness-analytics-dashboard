@@ -62,8 +62,13 @@ export function StepDetected({ onNext, onSwitchType, committedType }: Props) {
           }}
         >
           <span style={{ fontSize: fontSize.xl, color: color.accentPrimary, fontWeight: 600 }}>
-            {committedType.replace("_", " ")}
+            {cls.suggested_type.replace("_", " ")}
           </span>
+          {committedType !== cls.suggested_type && (
+            <span style={{ color: color.textMuted, fontSize: fontSize.xs }}>
+              (differs from CLI command)
+            </span>
+          )}
           <span style={{ color: color.textMuted, fontSize: fontSize.sm }}>
             {cls.confidence} confidence
           </span>
