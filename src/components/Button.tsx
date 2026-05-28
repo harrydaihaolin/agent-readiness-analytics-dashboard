@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 import { color, radius } from "@/design/tokens";
 
-type Variant = "primary" | "secondary" | "danger";
+type Variant = "primary" | "secondary" | "danger" | "ghost";
 
 const styleFor = (variant: Variant, disabled: boolean): React.CSSProperties => {
   const base: React.CSSProperties = {
@@ -26,6 +26,14 @@ const styleFor = (variant: Variant, disabled: boolean): React.CSSProperties => {
       ...base,
       background: color.danger,
       color: "#fff",
+    };
+  }
+  if (variant === "ghost") {
+    return {
+      ...base,
+      background: "transparent",
+      color: color.textSecondary,
+      borderColor: color.borderDefault,
     };
   }
   return {
