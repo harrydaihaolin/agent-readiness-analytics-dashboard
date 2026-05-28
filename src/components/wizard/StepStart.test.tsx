@@ -18,7 +18,7 @@ describe("StepStart", () => {
       <OnboardingContext.Provider
         value={{ scanId: "abc", phase: "ready", state: FAKE_STATE, errorMessage: null, commit: vi.fn(), reconfigure: vi.fn() }}
       >
-        <StepStart selectedPaths={["a", "b", "c"]} onStarted={() => {}} />
+        <StepStart selectedPaths={["a", "b", "c"]} onStarted={() => {}} committedType="workspace" />
       </OnboardingContext.Provider>,
     );
     expect(screen.getByText(/workspace/i)).toBeInTheDocument();
@@ -32,7 +32,7 @@ describe("StepStart", () => {
       <OnboardingContext.Provider
         value={{ scanId: "abc", phase: "ready", state: FAKE_STATE, errorMessage: null, commit, reconfigure: vi.fn() }}
       >
-        <StepStart selectedPaths={["a", "b"]} onStarted={onStarted} />
+        <StepStart selectedPaths={["a", "b"]} onStarted={onStarted} committedType="workspace" />
       </OnboardingContext.Provider>,
     );
     fireEvent.click(screen.getByRole("button", { name: /^start/i }));

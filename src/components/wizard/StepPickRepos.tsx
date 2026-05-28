@@ -7,18 +7,21 @@ import { color, fontSize, space } from "@/design/tokens";
 import { FlatPicker } from "./FlatPicker";
 import { GroupedPicker } from "./GroupedPicker";
 
+import type { WorkspaceType } from "@/types/onboarding";
+
 interface Props {
   onNext: (selectedPaths: string[]) => void;
+  committedType: WorkspaceType;
 }
 
-export function StepPickRepos({ onNext }: Props) {
+export function StepPickRepos({ onNext, committedType }: Props) {
   const { state } = useOnboarding();
   const repos = useMemo(() => state?.enumeration.repos ?? [], [state]);
   const allPaths = useMemo(() => repos.map((r) => r.path), [repos]);
 
   const [selected, setSelected] = useState<Set<string>>(() => new Set(allPaths));
   const [layout, setLayout] = useState<"flat" | "grouped">(
-    state?.committed_type === "monorepo" ? "grouped" : "flat",
+    committedType === "monorepo" ? "grouped" : "flat",
   );
 
   if (!state) return null;
@@ -41,7 +44,7 @@ export function StepPickRepos({ onNext }: Props) {
         Pick repos to score
       </h1>
       <p style={{ color: color.textMuted, marginTop: space.sm }}>
-        {state.committed_type === "monorepo"
+        {committedType === "monorepo"
           ? "Pick which packages you want included in the scan."
           : "Pick which repos you want included in the scan."}
       </p>

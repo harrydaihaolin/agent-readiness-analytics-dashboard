@@ -8,6 +8,7 @@ import { StepDetected } from "@/components/wizard/StepDetected";
 import { StepPickRepos } from "@/components/wizard/StepPickRepos";
 import { StepStart } from "@/components/wizard/StepStart";
 import { WizardLayout } from "@/components/wizard/WizardLayout";
+import type { WorkspaceType } from "@/types/onboarding";
 
 interface Props {
   fetcherOverride?: typeof fetch;
@@ -27,27 +28,35 @@ function OnboardingPageInner() {
   const navigate = useNavigate();
   const [stepIndex, setStepIndex] = useState(0);
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
+  const [typeOverride, setTypeOverride] = useState<WorkspaceType | null>(null);
 
   if (phase === "loading") return <p style={{ color: color.textMuted }}>Loading…</p>;
   if (phase === "error") return <p style={{ color: color.danger }}>Onboarding error: {errorMessage}</p>;
   if (!state) return null;
 
-  const isSingleRepo = state.committed_type === "single_repo";
+  const effectiveType = typeOverride ?? state.committed_type;
+  const isSingleRepo = effectiveType === "single_repo";
   const steps = isSingleRepo
     ? ["Detected", "Start"]
     : ["Detected", "Pick repos", "Start"];
 
-  // Default selection if user skipped Pick (single_repo) = all repos.
   const effectiveSelection = selectedPaths.length
     ? selectedPaths
     : state.enumeration.repos.map((r) => r.path);
 
   let content: React.ReactNode;
   if (stepIndex === 0) {
-    content = <StepDetected onNext={() => setStepIndex(isSingleRepo ? 1 : 1)} />;
+    content = (
+      <StepDetected
+        committedType={effectiveType}
+        onSwitchType={setTypeOverride}
+        onNext={() => setStepIndex(1)}
+      />
+    );
   } else if (!isSingleRepo && stepIndex === 1) {
     content = (
       <StepPickRepos
+        committedType={effectiveType}
         onNext={(paths) => {
           setSelectedPaths(paths);
           setStepIndex(2);
@@ -57,6 +66,7 @@ function OnboardingPageInner() {
   } else {
     content = (
       <StepStart
+        committedType={effectiveType}
         selectedPaths={effectiveSelection}
         onStarted={() => navigate(`/live/${state.scan_id}`)}
       />

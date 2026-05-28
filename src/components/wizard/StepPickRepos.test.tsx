@@ -32,7 +32,7 @@ describe("StepPickRepos", () => {
   it("pre-selects all repos by default", () => {
     render(
       <OnboardingContext.Provider value={withCtx()}>
-        <StepPickRepos onNext={() => {}} />
+        <StepPickRepos onNext={() => {}} committedType="workspace" />
       </OnboardingContext.Provider>,
     );
     const checkboxes = screen.getAllByRole("checkbox");
@@ -42,7 +42,7 @@ describe("StepPickRepos", () => {
   it("Clear button deselects everything", () => {
     render(
       <OnboardingContext.Provider value={withCtx()}>
-        <StepPickRepos onNext={() => {}} />
+        <StepPickRepos onNext={() => {}} committedType="workspace" />
       </OnboardingContext.Provider>,
     );
     fireEvent.click(screen.getByRole("button", { name: /clear/i }));
@@ -53,7 +53,7 @@ describe("StepPickRepos", () => {
   it("Next button is disabled when 0 selected, enabled when ≥1", () => {
     render(
       <OnboardingContext.Provider value={withCtx()}>
-        <StepPickRepos onNext={() => {}} />
+        <StepPickRepos onNext={() => {}} committedType="workspace" />
       </OnboardingContext.Provider>,
     );
     fireEvent.click(screen.getByRole("button", { name: /clear/i }));
@@ -79,7 +79,7 @@ describe("StepPickRepos", () => {
     };
     render(
       <OnboardingContext.Provider value={monorepoCtx}>
-        <StepPickRepos onNext={() => {}} />
+        <StepPickRepos onNext={() => {}} committedType="monorepo" />
       </OnboardingContext.Provider>,
     );
     // GroupedPicker emits a parent-dir header.

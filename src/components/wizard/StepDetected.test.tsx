@@ -32,7 +32,7 @@ describe("StepDetected", () => {
   it("shows the KPI strip with repo count and walk count", () => {
     render(
       <OnboardingContext.Provider value={withCtx()}>
-        <StepDetected onNext={() => {}} />
+        <StepDetected onNext={() => {}} onSwitchType={() => {}} committedType="workspace" />
       </OnboardingContext.Provider>,
     );
     expect(screen.getByText(/2 repos/i)).toBeInTheDocument();
@@ -42,7 +42,7 @@ describe("StepDetected", () => {
   it("displays the suggested type with confidence and rationale", () => {
     render(
       <OnboardingContext.Provider value={withCtx()}>
-        <StepDetected onNext={() => {}} />
+        <StepDetected onNext={() => {}} onSwitchType={() => {}} committedType="workspace" />
       </OnboardingContext.Provider>,
     );
     expect(screen.getByText(/workspace/i)).toBeInTheDocument();
@@ -54,7 +54,7 @@ describe("StepDetected", () => {
     const onNext = vi.fn();
     render(
       <OnboardingContext.Provider value={withCtx()}>
-        <StepDetected onNext={onNext} />
+        <StepDetected onNext={onNext} onSwitchType={() => {}} committedType="workspace" />
       </OnboardingContext.Provider>,
     );
     fireEvent.click(screen.getByRole("button", { name: /next/i }));

@@ -1,16 +1,23 @@
+import { useState } from "react";
+
 import { useOnboarding } from "@/api/onboardingContext";
 import { Button } from "@/components/Button";
+import type { WorkspaceType } from "@/types/onboarding";
 import { color, fontSize, radius, space } from "@/design/tokens";
+import { SwitchTypeModal } from "./SwitchTypeModal";
 
 interface Props {
   onNext: () => void;
+  onSwitchType: (type: WorkspaceType) => void;
+  committedType: WorkspaceType;
 }
 
-export function StepDetected({ onNext }: Props) {
+export function StepDetected({ onNext, onSwitchType, committedType }: Props) {
   const { state } = useOnboarding();
+  const [showSwitch, setShowSwitch] = useState(false);
   if (!state) return null;
   const { enumeration: enum_, classification: cls } = state;
-  const isSingleRepo = state.committed_type === "single_repo";
+  const isSingleRepo = committedType === "single_repo";
 
   return (
     <div>
@@ -21,7 +28,6 @@ export function StepDetected({ onNext }: Props) {
         Quick scan of <code>{enum_.root}</code> finished in {enum_.elapsed_ms}ms.
       </p>
 
-      {/* KPI strip */}
       <div
         style={{
           display: "grid",
@@ -35,7 +41,6 @@ export function StepDetected({ onNext }: Props) {
         <Kpi label="Root has .git" value={enum_.root_has_git ? "Yes" : "No"} />
       </div>
 
-      {/* Suggested type */}
       <div
         style={{
           marginTop: space["3xl"],
@@ -57,7 +62,7 @@ export function StepDetected({ onNext }: Props) {
           }}
         >
           <span style={{ fontSize: fontSize.xl, color: color.accentPrimary, fontWeight: 600 }}>
-            {cls.suggested_type.replace("_", " ")}
+            {committedType.replace("_", " ")}
           </span>
           <span style={{ color: color.textMuted, fontSize: fontSize.sm }}>
             {cls.confidence} confidence
@@ -66,7 +71,6 @@ export function StepDetected({ onNext }: Props) {
         <p style={{ color: color.textSecondary, marginTop: space.md }}>{cls.rationale}</p>
       </div>
 
-      {/* Actions */}
       <div
         style={{
           marginTop: space["3xl"],
@@ -75,13 +79,23 @@ export function StepDetected({ onNext }: Props) {
           justifyContent: "flex-end",
         }}
       >
-        <Button variant="ghost" onClick={() => alert("Switch type modal — Task 13")}>
+        <Button variant="ghost" onClick={() => setShowSwitch(true)}>
           Switch type
         </Button>
         <Button variant="primary" onClick={onNext}>
           {isSingleRepo ? "Start scan →" : "Next: pick repos →"}
         </Button>
       </div>
+
+      {showSwitch && (
+        <SwitchTypeModal
+          onPick={(t) => {
+            onSwitchType(t);
+            setShowSwitch(false);
+          }}
+          onClose={() => setShowSwitch(false)}
+        />
+      )}
     </div>
   );
 }

@@ -2,14 +2,16 @@ import { useState } from "react";
 
 import { useOnboarding } from "@/api/onboardingContext";
 import { Button } from "@/components/Button";
+import type { WorkspaceType } from "@/types/onboarding";
 import { color, fontSize, radius, space } from "@/design/tokens";
 
 interface Props {
   selectedPaths: string[];
   onStarted: () => void;
+  committedType: WorkspaceType;
 }
 
-export function StepStart({ selectedPaths, onStarted }: Props) {
+export function StepStart({ selectedPaths, onStarted, committedType }: Props) {
   const { state, commit, phase } = useOnboarding();
   const [submitting, setSubmitting] = useState(false);
   if (!state) return null;
@@ -17,7 +19,7 @@ export function StepStart({ selectedPaths, onStarted }: Props) {
   const handleStart = async () => {
     setSubmitting(true);
     try {
-      await commit(state.committed_type, selectedPaths);
+      await commit(committedType, selectedPaths);
       onStarted();
     } finally {
       setSubmitting(false);
@@ -50,7 +52,7 @@ export function StepStart({ selectedPaths, onStarted }: Props) {
       >
         <div style={{ color: color.textMuted }}>Type</div>
         <div style={{ color: color.textPrimary, fontWeight: 500 }}>
-          {state.committed_type.replace("_", " ")}
+          {committedType.replace("_", " ")}
         </div>
         <div style={{ color: color.textMuted }}>Repos selected</div>
         <div style={{ color: color.textPrimary, fontWeight: 500 }}>
