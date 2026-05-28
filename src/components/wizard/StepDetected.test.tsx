@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { StepDetected } from "./StepDetected";
 import { OnboardingContext } from "@/api/onboardingContext";
+import type { OnboardingState } from "@/types/onboarding";
 
 const REPOS = [
   { path: "/x/a", name: "a", has_git: true, has_readme: true, has_pyproject: true, has_package_json: false, has_agents_md: false, size_kb: 100, language_guess: "Python", last_commit: "1 day ago" },
@@ -17,7 +18,7 @@ const FAKE_STATE = {
   created_at: "2026-05-27T00:00:00Z",
 };
 
-function withCtx(state = FAKE_STATE) {
+function withCtx(state: OnboardingState = FAKE_STATE) {
   return {
     scanId: "abc",
     phase: "ready" as const,
