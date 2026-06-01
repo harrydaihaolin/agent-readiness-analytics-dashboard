@@ -51,17 +51,85 @@ export function WorkspacesPage({ fetcherOverride }: Props = {}) {
       <h1 style={{ color: color.textPrimary, fontSize: fontSize.xl, margin: `${space["3xl"]}px 0 0 0` }}>
         Scan history
       </h1>
-      <p style={{ color: color.textMuted, marginTop: space.sm }}>
-        {scans.length} scan{scans.length === 1 ? "" : "s"} on this machine.
-      </p>
-      <div style={{ marginTop: space["2xl"], display: "flex", flexDirection: "column", gap: space.md }}>
-        {scans.map((row) => (
-          <ScanRow key={row.scan_id} row={row} />
-        ))}
-      </div>
+      <ScanHistory scans={scans} />
     </div>
   );
 }
+
+function ScanHistory({ scans }: { scans: ScanIndexRow[] }) {
+  const [workspace, setWorkspace] = useState<string>("");
+  const [since, setSince] = useState<string>("");
+
+  // Distinct workspaces for the filter dropdown, preserving the
+  // newest-first order the server already returned.
+  const workspaces: string[] = [];
+  for (const s of scans) {
+    if (!workspaces.includes(s.workspace_path)) workspaces.push(s.workspace_path);
+  }
+
+  const sinceMs = since ? new Date(since).getTime() : null;
+  const filtered = scans.filter((s) => {
+    if (workspace && s.workspace_path !== workspace) return false;
+    if (sinceMs !== null && new Date(s.created_at).getTime() < sinceMs) return false;
+    return true;
+  });
+
+  return (
+    <>
+      <div
+        style={{
+          marginTop: space.lg,
+          display: "flex",
+          gap: space.md,
+          alignItems: "center",
+          flexWrap: "wrap",
+        }}
+      >
+        <label style={{ color: color.textMuted, fontSize: fontSize.sm }}>
+          Filter by workspace{" "}
+          <select
+            aria-label="Filter by workspace"
+            value={workspace}
+            onChange={(e) => setWorkspace(e.target.value)}
+            style={selectStyle}
+          >
+            <option value="">All workspaces</option>
+            {workspaces.map((w) => (
+              <option key={w} value={w}>{w}</option>
+            ))}
+          </select>
+        </label>
+        <label style={{ color: color.textMuted, fontSize: fontSize.sm }}>
+          Scans since{" "}
+          <input
+            aria-label="Scans since date"
+            type="date"
+            value={since}
+            onChange={(e) => setSince(e.target.value)}
+            style={selectStyle}
+          />
+        </label>
+      </div>
+      <p style={{ color: color.textMuted, marginTop: space.sm }}>
+        {filtered.length} of {scans.length} scan{scans.length === 1 ? "" : "s"} on this machine.
+      </p>
+      <div style={{ marginTop: space["2xl"], display: "flex", flexDirection: "column", gap: space.md }}>
+        {filtered.map((row) => (
+          <ScanRow key={row.scan_id} row={row} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+const selectStyle = {
+  background: color.bgSurface,
+  color: color.textPrimary,
+  border: `1px solid ${color.borderDefault}`,
+  borderRadius: radius.button,
+  padding: "6px 10px",
+  fontSize: fontSize.sm,
+} as const;
 
 function StartNewScanKickoff() {
   return (
@@ -118,6 +186,9 @@ function ScanRow({ row }: { row: ScanIndexRow }) {
     >
       <div>
         <div style={{ fontWeight: 600 }}>{row.scan_id}</div>
+        <div style={{ color: color.textSecondary, fontSize: fontSize.xs, marginTop: 2 }}>
+          {row.workspace_path}
+        </div>
         <div style={{ color: color.textMuted, fontSize: fontSize.xs, marginTop: 2 }}>
           {row.type} · {row.repos_selected}/{row.repos_total} repos
         </div>
