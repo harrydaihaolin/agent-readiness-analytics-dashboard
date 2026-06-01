@@ -106,6 +106,7 @@ export type OnboardingEvent =
 export interface ScanIndexRow {
   scan_id: string;
   type: WorkspaceType;
+  workspace_path: string;
   created_at: string; // ISO-8601
   status: "onboarding" | "running" | "completed" | "failed";
   repos_total: number;
