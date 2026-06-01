@@ -24,7 +24,11 @@ export function ScanIndexProvider({
   useEffect(() => {
     let cancelled = false;
     const tick = async () => {
-      const data = await fetchJson<ScanIndex>("/data/index.json", { fetcher });
+      // Live mode: the scanner computes the workspace index (grouping +
+      // trends) and serves it here. The old static `/data/index.json` only
+      // exists in static-export builds and 404s under the live server,
+      // which left the History page permanently empty.
+      const data = await fetchJson<ScanIndex>("/api/workspaces", { fetcher });
       if (!cancelled && data) setIdx(data);
     };
     tick();

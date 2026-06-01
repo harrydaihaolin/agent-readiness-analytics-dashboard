@@ -67,4 +67,26 @@ describe("ScanIndexProvider", () => {
       expect(fetchSpy.mock.calls.length).toBeGreaterThanOrEqual(3),
     );
   });
+
+  it("fetches the live workspace index endpoint, not the static index.json", async () => {
+    const idx: ScanIndex = {
+      schema: 1,
+      generated_at: "x",
+      workspaces: [],
+      active: [],
+    };
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify(idx), { status: 200 }));
+    render(
+      <ScanIndexProvider
+        pollMs={50_000}
+        fetcher={fetchSpy as unknown as typeof fetch}
+      >
+        <Probe />
+      </ScanIndexProvider>,
+    );
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+    expect(fetchSpy.mock.calls[0][0]).toBe("/api/workspaces");
+  });
 });
