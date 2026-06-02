@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { fetchScans } from "@/api/onboardingClient";
+import { fetchScans, postIntent } from "@/api/onboardingClient";
 import { Button } from "@/components/Button";
 import type { ScanIndexRow } from "@/types/onboarding";
 import { color, fontSize, radius, space } from "@/design/tokens";
@@ -37,7 +37,7 @@ export function WorkspacesPage({ fetcherOverride }: Props = {}) {
   if (scans.length === 0) {
     return (
       <div style={{ padding: `${space["2xl"]}px 0` }}>
-        <StartNewScanKickoff />
+        <StartNewScan fetcher={fetcherOverride} />
         <p style={{ textAlign: "center", color: color.textMuted, marginTop: space["3xl"] }}>
           No scans on this machine yet.
         </p>
@@ -47,16 +47,16 @@ export function WorkspacesPage({ fetcherOverride }: Props = {}) {
 
   return (
     <div>
-      <StartNewScanKickoff />
+      <StartNewScan fetcher={fetcherOverride} />
       <h1 style={{ color: color.textPrimary, fontSize: fontSize.xl, margin: `${space["3xl"]}px 0 0 0` }}>
         Scan history
       </h1>
-      <ScanHistory scans={scans} />
+      <ScanHistory scans={scans} fetcher={fetcherOverride} />
     </div>
   );
 }
 
-function ScanHistory({ scans }: { scans: ScanIndexRow[] }) {
+function ScanHistory({ scans, fetcher }: { scans: ScanIndexRow[]; fetcher?: typeof fetch }) {
   const [workspace, setWorkspace] = useState<string>("");
   const [since, setSince] = useState<string>("");
 
@@ -115,7 +115,7 @@ function ScanHistory({ scans }: { scans: ScanIndexRow[] }) {
       </p>
       <div style={{ marginTop: space["2xl"], display: "flex", flexDirection: "column", gap: space.md }}>
         {filtered.map((row) => (
-          <ScanRow key={row.scan_id} row={row} />
+          <ScanRow key={row.scan_id} row={row} fetcher={fetcher} />
         ))}
       </div>
     </>
@@ -131,7 +131,24 @@ const selectStyle = {
   fontSize: fontSize.sm,
 } as const;
 
-function StartNewScanKickoff() {
+function StartNewScan({ fetcher }: { fetcher?: typeof fetch }) {
+  const [path, setPath] = useState("");
+  const [queued, setQueued] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const start = async () => {
+    const trimmed = path.trim();
+    if (!trimmed) return;
+    setError(null);
+    try {
+      await postIntent({ action: "start", path: trimmed }, fetcher);
+      setQueued(true);
+      setPath("");
+    } catch {
+      setError("Could not queue the scan.");
+    }
+  };
+
   return (
     <section
       style={{
@@ -145,60 +162,107 @@ function StartNewScanKickoff() {
         Start a new scan
       </h2>
       <p style={{ color: color.textMuted, fontSize: fontSize.sm, marginTop: space.sm }}>
-        The dashboard cannot start scans itself. Run a command in your terminal, or ask your
-        assistant to invoke the agent-readiness MCP tool.
+        Enter a repo or workspace path. The scan is queued for your assistant —
+        run <code>/agent-readiness watch</code> so it picks the request up.
       </p>
-      <pre
-        style={{
-          marginTop: space.lg,
-          padding: `${space.md}px ${space.lg}px`,
-          background: color.bgSurface,
-          borderRadius: radius.button,
-          color: color.textSecondary,
-          fontSize: fontSize.sm,
-          overflowX: "auto",
-        }}
-      >
-        {`agent-readiness inspect <path>\nagent-readiness scan-workspace <path>`}
-      </pre>
+      <div style={{ marginTop: space.lg, display: "flex", gap: space.md }}>
+        <input
+          aria-label="New scan path"
+          type="text"
+          value={path}
+          placeholder="/path/to/repo-or-workspace"
+          onChange={(e) => { setPath(e.target.value); setQueued(false); }}
+          onKeyDown={(e) => { if (e.key === "Enter") start(); }}
+          style={{
+            flex: 1,
+            background: color.bgSurface,
+            color: color.textPrimary,
+            border: `1px solid ${color.borderDefault}`,
+            borderRadius: radius.button,
+            padding: `${space.md}px ${space.lg}px`,
+            fontSize: fontSize.sm,
+          }}
+        />
+        <Button onClick={start}>Start</Button>
+      </div>
+      {queued && (
+        <p style={{ color: color.success, fontSize: fontSize.sm, marginTop: space.md }}>
+          Queued. Your assistant will pick it up in watch mode.
+        </p>
+      )}
+      {error && (
+        <p style={{ color: color.danger, fontSize: fontSize.sm, marginTop: space.md }}>
+          {error}
+        </p>
+      )}
     </section>
   );
 }
 
-function ScanRow({ row }: { row: ScanIndexRow }) {
+function ScanRow({ row, fetcher }: { row: ScanIndexRow; fetcher?: typeof fetch }) {
   const href =
     row.status === "onboarding" ? `/onboarding/${row.scan_id}` : `/live/${row.scan_id}`;
+  const [queued, setQueued] = useState(false);
+
+  const rescan = async () => {
+    try {
+      await postIntent({ action: "start", path: row.workspace_path }, fetcher);
+      setQueued(true);
+    } catch {
+      // surfaced via the (re)scan never confirming; non-fatal here
+    }
+  };
+
   return (
-    <Link
-      to={href}
+    <div
+      data-testid={`scan-row-${row.scan_id}`}
       style={{
-        display: "grid",
-        gridTemplateColumns: "1fr auto auto auto",
-        gap: space.lg,
+        display: "flex",
         alignItems: "center",
+        gap: space.lg,
         padding: space.lg,
         background: color.bgSurface,
         border: `1px solid ${color.borderDefault}`,
         borderRadius: radius.card,
-        color: color.textPrimary,
-        textDecoration: "none",
       }}
     >
-      <div>
-        <div style={{ fontWeight: 600 }}>{row.scan_id}</div>
-        <div style={{ color: color.textSecondary, fontSize: fontSize.xs, marginTop: 2 }}>
-          {row.workspace_path}
+      <Link
+        to={href}
+        style={{
+          flex: 1,
+          display: "grid",
+          gridTemplateColumns: "1fr auto auto",
+          gap: space.lg,
+          alignItems: "center",
+          color: color.textPrimary,
+          textDecoration: "none",
+        }}
+      >
+        <div>
+          <div style={{ fontWeight: 600 }}>{row.scan_id}</div>
+          <div style={{ color: color.textSecondary, fontSize: fontSize.xs, marginTop: 2 }}>
+            {row.workspace_path}
+          </div>
+          <div style={{ color: color.textMuted, fontSize: fontSize.xs, marginTop: 2 }}>
+            {row.type} · {row.repos_selected}/{row.repos_total} repos
+          </div>
         </div>
-        <div style={{ color: color.textMuted, fontSize: fontSize.xs, marginTop: 2 }}>
-          {row.type} · {row.repos_selected}/{row.repos_total} repos
+        <StatusPill status={row.status} />
+        <div style={{ color: color.textMuted, fontSize: fontSize.xs }}>
+          {new Date(row.created_at).toLocaleString()}
         </div>
+      </Link>
+      <div style={{ display: "flex", gap: space.sm, alignItems: "center" }}>
+        {queued ? (
+          <span style={{ color: color.success, fontSize: fontSize.xs }}>Queued</span>
+        ) : (
+          <Button variant="ghost" onClick={rescan}>Re-scan</Button>
+        )}
+        <Link to={href} style={{ textDecoration: "none" }}>
+          <Button variant="ghost">Open →</Button>
+        </Link>
       </div>
-      <StatusPill status={row.status} />
-      <div style={{ color: color.textMuted, fontSize: fontSize.xs }}>
-        {new Date(row.created_at).toLocaleString()}
-      </div>
-      <Button variant="ghost">Open →</Button>
-    </Link>
+    </div>
   );
 }
 

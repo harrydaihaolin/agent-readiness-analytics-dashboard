@@ -1,11 +1,16 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import { postIntent } from "@/api/onboardingClient";
+import { Button } from "@/components/Button";
 import { color } from "@/design/tokens";
 import type { ActiveScanSummary } from "@/types";
 
 export function ActiveScansStrip({
   scans,
+  fetcher,
 }: {
   scans: ActiveScanSummary[];
+  fetcher?: typeof fetch;
 }) {
   if (scans.length === 0) return null;
   return (
@@ -55,23 +60,27 @@ export function ActiveScansStrip({
           const inFlight =
             s.progress.in_flight[0]?.split("/").pop() ?? "preparing…";
           return (
-            <Link
+            <div
               key={s.scan_id}
-              to={`/workspaces/${s.scan_id}`}
-              style={{ textDecoration: "none" }}
+              data-testid={`active-scan-${s.scan_id}`}
+              style={{ display: "flex", alignItems: "center", gap: 8 }}
             >
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "2fr 3fr 80px 60px",
-                  gap: 12,
-                  alignItems: "center",
-                  background: color.bgSurface,
-                  border: `1px solid ${color.borderDefault}`,
-                  borderRadius: 6,
-                  padding: "10px 14px",
-                }}
+              <Link
+                to={`/workspaces/${s.scan_id}`}
+                style={{ textDecoration: "none", flex: 1 }}
               >
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "2fr 3fr 80px 60px",
+                    gap: 12,
+                    alignItems: "center",
+                    background: color.bgSurface,
+                    border: `1px solid ${color.borderDefault}`,
+                    borderRadius: 6,
+                    padding: "10px 14px",
+                  }}
+                >
                 <div>
                   <div
                     style={{
@@ -129,11 +138,43 @@ export function ActiveScansStrip({
                 >
                   Open →
                 </div>
-              </div>
-            </Link>
+                </div>
+              </Link>
+              <StopScanButton scanId={s.scan_id} fetcher={fetcher} />
+            </div>
           );
         })}
       </div>
     </div>
+  );
+}
+
+function StopScanButton({
+  scanId,
+  fetcher,
+}: {
+  scanId: string;
+  fetcher?: typeof fetch;
+}) {
+  const [requested, setRequested] = useState(false);
+
+  const stop = async () => {
+    try {
+      await postIntent({ action: "stop", scan_id: scanId }, fetcher);
+      setRequested(true);
+    } catch {
+      // non-fatal; the scan keeps running and the user can retry
+    }
+  };
+
+  if (requested) {
+    return (
+      <span style={{ color: color.textMuted, fontSize: 12 }}>Stopping…</span>
+    );
+  }
+  return (
+    <Button variant="ghost" onClick={stop}>
+      Stop
+    </Button>
   );
 }
