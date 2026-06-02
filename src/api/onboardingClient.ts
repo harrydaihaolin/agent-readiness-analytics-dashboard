@@ -70,3 +70,27 @@ export async function fetchScans(
   const resp = await fetcher("/api/scans", { headers: JSON_HEADERS });
   return _jsonOrThrow<ScansIndexResponse>(resp, "GET /api/scans");
 }
+
+export interface IntentRequest {
+  action: "start" | "stop";
+  path?: string;
+  scan_id?: string;
+}
+
+export interface ScanIntent {
+  id: string;
+  action: "start" | "stop";
+  status: "pending" | "claimed" | "done" | "failed";
+}
+
+export async function postIntent(
+  body: IntentRequest,
+  fetcher: Fetcher = fetch,
+): Promise<ScanIntent> {
+  const resp = await fetcher("/api/intents", {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(body),
+  });
+  return _jsonOrThrow<ScanIntent>(resp, "POST /api/intents");
+}

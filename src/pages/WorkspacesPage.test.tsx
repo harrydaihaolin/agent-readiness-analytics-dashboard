@@ -50,8 +50,9 @@ describe("WorkspacesPage", () => {
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: /start a new scan/i })).toBeInTheDocument(),
     );
-    expect(screen.getByText(/agent-readiness inspect/i)).toBeInTheDocument();
-    expect(screen.getByText(/agent-readiness scan-workspace/i)).toBeInTheDocument();
+    // The command-box was replaced by an interactive path input + watch hint.
+    expect(screen.getByLabelText(/new scan path/i)).toBeInTheDocument();
+    expect(screen.getByText(/agent-readiness watch/i)).toBeInTheDocument();
   });
 
   it("shows each scan's workspace_path", async () => {
@@ -98,6 +99,51 @@ describe("WorkspacesPage", () => {
     expect(screen.getByText("scan-a")).toBeInTheDocument();
     expect(screen.getByText("scan-b")).toBeInTheDocument();
     expect(screen.queryByText("scan-c")).not.toBeInTheDocument();
+  });
+
+  it("Start a new scan posts a start intent with the typed path", async () => {
+    const fetcher = fetcherWith(THREE_SCANS);
+    render(
+      <MemoryRouter>
+        <WorkspacesPage fetcherOverride={fetcher as unknown as typeof fetch} />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByText("scan-a")).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText(/new scan path/i), {
+      target: { value: "/abs/new-ws" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^start$/i }));
+
+    await waitFor(() => {
+      const post = fetcher.mock.calls.find((c) => c[0] === "/api/intents");
+      expect(post).toBeTruthy();
+      expect(JSON.parse(post![1].body)).toEqual({
+        action: "start",
+        path: "/abs/new-ws",
+      });
+    });
+  });
+
+  it("Re-scan on a row posts a start intent with that workspace path", async () => {
+    const fetcher = fetcherWith(THREE_SCANS);
+    render(
+      <MemoryRouter>
+        <WorkspacesPage fetcherOverride={fetcher as unknown as typeof fetch} />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByText("scan-b")).toBeInTheDocument());
+
+    const row = screen.getByTestId("scan-row-scan-b");
+    fireEvent.click(within(row).getByRole("button", { name: /re-scan/i }));
+
+    await waitFor(() => {
+      const post = fetcher.mock.calls.find((c) => c[0] === "/api/intents");
+      expect(JSON.parse(post![1].body)).toEqual({
+        action: "start",
+        path: "/ws-b",
+      });
+    });
   });
 
   it("shows empty state message when no scans", async () => {
