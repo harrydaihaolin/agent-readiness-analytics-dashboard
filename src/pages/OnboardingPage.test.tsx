@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { OnboardingPage } from "./OnboardingPage";
 
@@ -46,6 +46,43 @@ describe("OnboardingPage", () => {
     mountAt("/onboarding/abc", fetcher as unknown as typeof fetch);
     await waitFor(() => screen.getByText(/Detected your project/i));
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("single_repo commits the workspace root even though enumeration.repos is empty", async () => {
+    // A single repo enumerates as root_has_git with zero NESTED repos, so
+    // enumeration.repos is []. The scan target must fall back to the root.
+    const single = {
+      ...SHARED_STATE,
+      committed_type: "single_repo",
+      enumeration: {
+        root: "/Users/me/proj",
+        root_has_git: true,
+        repos: [],
+        directories_walked: 1,
+        elapsed_ms: 1,
+      },
+      classification: { suggested_type: "single_repo", confidence: "high", rationale: "root has .git" },
+    };
+    const calls: Array<{ url: string; body: unknown }> = [];
+    const fetcher = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        calls.push({ url, body: JSON.parse(String(init.body)) });
+        return { ok: true, status: 200, json: async () => ({ status: "scanning", revision: 1, next_url: "/#/live/abc" }) };
+      }
+      return { ok: true, status: 200, json: async () => single };
+    });
+
+    mountAt("/onboarding/abc", fetcher as unknown as typeof fetch);
+    // Detected step → primary button advances to Start for single_repo.
+    await waitFor(() => screen.getByRole("button", { name: /^start scan/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^start scan/i }));
+    // Now on the Start step — fire the commit.
+    await waitFor(() => screen.getByRole("button", { name: /^start scan/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^start scan/i }));
+
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    expect(calls[0].url).toContain("/onboarding/commit");
+    expect(calls[0].body).toEqual({ type: "single_repo", selected_paths: ["/Users/me/proj"] });
   });
 
   it("reconfigure resumes at Pick with prior selection pre-selected", async () => {

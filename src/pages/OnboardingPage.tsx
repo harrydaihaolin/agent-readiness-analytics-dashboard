@@ -52,9 +52,13 @@ function OnboardingPageInner() {
     ? ["Detected", "Start"]
     : ["Detected", "Pick repos", "Start"];
 
-  const effectiveSelection = selectedPaths.length
-    ? selectedPaths
+  // A single repo enumerates as root_has_git with zero NESTED repos, so
+  // enumeration.repos is []. Fall back to the workspace root itself, or the
+  // scan commits an empty selection and the worker scans nothing.
+  const enumeratedPaths = isSingleRepo
+    ? [state.enumeration.root]
     : state.enumeration.repos.map((r) => r.path);
+  const effectiveSelection = selectedPaths.length ? selectedPaths : enumeratedPaths;
 
   let content: React.ReactNode;
   if (stepIndex === 0) {
